@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { isNativeApp } from '../../utils/platform.js'
 
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 const isAndroid = () => /android/i.test(navigator.userAgent)
@@ -7,7 +8,7 @@ const isStandalone = () =>
 
 const InstallAppButton = ({ variant = 'compact' }) => {
   const [canInstall, setCanInstall] = useState(!!window.deferredInstallPrompt)
-  const [installed, setInstalled] = useState(isStandalone())
+  const [installed, setInstalled] = useState(isStandalone() || isNativeApp())
   const [showHelp, setShowHelp] = useState(false)
 
   useEffect(() => {

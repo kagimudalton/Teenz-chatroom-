@@ -1,0 +1,20 @@
+{
+  "appId": "com.teenz.chatroom",
+  "appName": "Teenz Chat",
+  "webDir": "dist",
+  "backgroundColor": "#0F0C29",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0F0C29",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0F0C29"
+    }
+  }
+}

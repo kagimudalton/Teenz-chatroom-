@@ -16,8 +16,9 @@ window.addEventListener('appinstalled', () => {
   window.dispatchEvent(new Event('pwa-installed'))
 })
 
-// Register service worker for PWA
-if ('serviceWorker' in navigator) {
+// Register service worker for PWA (the installed Android/Windows app bundles its own files, so it skips this)
+const isNativeApp = !!(window.Capacitor?.isNativePlatform?.() || window.teenzDesktop)
+if ('serviceWorker' in navigator && !isNativeApp) {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('/sw.js')

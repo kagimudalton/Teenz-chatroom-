@@ -3,6 +3,7 @@ import { doc, setDoc, getDoc, serverTimestamp, updateDoc } from 'firebase/firest
 import { auth, db, setAuthPersistence } from './firebase.js'
 import { uploadAvatar } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
+import { isNativeApp } from '../utils/platform.js'
 
 const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
@@ -39,6 +40,7 @@ export const signInWithEmail = async ({ email, password, rememberMe = true }) =>
 
 export const signInWithGoogle = async ({ ageVerified, rememberMe = true }) => {
   if (!ageVerified) throw new Error('You must confirm you are 13 or older.')
+  if (isNativeApp()) throw new Error('Google sign-in is not available in the app yet. Please use your email and password.')
   await setAuthPersistence(rememberMe)
   try {
     const { user } = await signInWithPopup(auth, googleProvider)
