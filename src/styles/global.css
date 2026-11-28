@@ -3511,3 +3511,22 @@ img[referrerpolicy="no-referrer"] {
 .wallpaper-scope input{width:18px;height:18px;accent-color:#6C4DFF}
 .wallpaper-scope small{color:var(--text-muted)}
 .wallpaper-reset{display:block;margin:4px 16px 16px;padding:10px;width:calc(100% - 32px);border-radius:12px;background:var(--surface);color:var(--text-primary);font-weight:600;font-size:.85rem}
+
+/* ─── AUTO-CONTRAST ON BRIGHT WALLPAPERS (data-wp is set automatically) ─── */
+.messages-container[data-wp="light"] .msg-bubble.theirs{background:rgba(18,14,46,.92)!important;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 10px rgba(0,0,0,.28);backdrop-filter:none}
+.messages-container[data-wp="light"] .msg-bubble.mine{box-shadow:0 2px 10px rgba(40,20,120,.35)}
+.messages-container[data-wp="light"] .msg-bubble{color:#fff}
+.messages-container[data-wp="light"] .msg-bubble .msg-time,
+.messages-container[data-wp="light"] .msg-bubble .msg-status{color:rgba(255,255,255,.75)}
+.messages-container[data-wp="light"] .date-separator{color:#fff}
+.messages-container[data-wp="light"] .date-separator::before,
+.messages-container[data-wp="light"] .date-separator::after{background:rgba(18,14,46,.35)}
+.messages-container[data-wp="light"] .date-separator span{background:rgba(18,14,46,.85);color:#fff;padding:4px 12px;border-radius:999px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.messages-container[data-wp="light"] .messages-loading,
+.messages-container[data-wp="light"] .messages-empty{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.messages-container[data-wp="light"] .messages-empty p{background:rgba(18,14,46,.8);padding:6px 14px;border-radius:999px}
+.messages-container[data-wp="light"] .reaction-chip,
+.messages-container[data-wp="light"] .quick-reactions{background:rgba(18,14,46,.9);color:#fff}
+.messages-container[data-wp="light"] .typing-bubble,
+.messages-container[data-wp="light"] .sender-name{text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.messages-container[data-wp="light"] .group-msg-sender{display:inline-block;background:rgba(18,14,46,.85);color:#fff;padding:2px 10px;border-radius:999px;margin-bottom:3px}
