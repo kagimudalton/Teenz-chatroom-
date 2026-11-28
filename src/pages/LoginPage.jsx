@@ -41,7 +41,8 @@ const LoginPage = () => {
       setResetSent(true)
       toast.success('Password reset email sent!')
     } catch (err) {
-      toast.error(getFriendlyAuthError(err))
+      console.error('reset failed:', err)
+      toast.error(err?.code ? `${getFriendlyAuthError(err)} (${err.code})` : getFriendlyAuthError(err), { id: 'reset-error' })
     } finally {
       setResetSending(false)
     }
@@ -110,7 +111,7 @@ const LoginPage = () => {
               <>
                 <div className="lock-screen-icon">📩</div>
                 <h2>Check your email</h2>
-                <p>We sent a password reset link to {resetEmail}. Follow it to set a new password.</p>
+                <p>We sent a password reset link to <b>{resetEmail}</b>. It can take a few minutes — <b>check your Spam / Promotions folder</b>. If you signed up with Google, there is no password: use “Continue with Google” instead.</p>
                 <button className="lock-unlock-btn" onClick={() => setShowResetModal(false)}>Done</button>
               </>
             ) : (

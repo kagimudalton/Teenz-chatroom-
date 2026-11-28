@@ -22,6 +22,7 @@ import ForwardModal from './ForwardModal.jsx'
 import toast from 'react-hot-toast'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import { saveContact } from '../../services/contactsService.js'
+import { applyWallpaper } from '../../utils/applyWallpaper.js'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted }) => {
   const { nameOf, isContact } = useContacts()
@@ -72,22 +73,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   // Apply wallpaper directly to DOM
   useEffect(() => {
-    const container = messagesContainerRef.current
-    if (!container || !wallpaper) return
-    if (wallpaper.id === 'default') {
-      container.style.background = ''
-      container.style.backgroundImage = ''
-      return
-    }
-    if (wallpaper.type === 'image') {
-      container.style.backgroundImage = `url(${wallpaper.value})`
-      container.style.backgroundSize = 'cover'
-      container.style.backgroundPosition = 'center'
-      container.style.backgroundRepeat = 'no-repeat'
-    } else {
-      container.style.background = wallpaper.value
-      container.style.backgroundImage = ''
-    }
+    applyWallpaper(messagesContainerRef.current, wallpaper)
   }, [wallpaper])
 
   const handleTyping = (e) => {

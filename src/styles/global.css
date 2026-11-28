@@ -333,13 +333,7 @@ input,textarea{font-family:inherit;color:inherit}
   background-clip: padding-box;
 }
 
-.messages-container::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: inherit;
-  z-index: 0;
-}
+
 
 .messages-container > * {
   position: relative;
@@ -1068,7 +1062,7 @@ input,textarea{font-family:inherit;color:inherit}
 
 /* Only apply wallpaper inside messages-container */
 .messages-container[style] {
-  background-attachment: local !important;
+  background-attachment: scroll !important;
 }
 
 /* ─── PROFILE PIC QUALITY FIX ─── */
@@ -1230,16 +1224,9 @@ img[referrerpolicy="no-referrer"] {
   background: var(--bg-gradient) !important;
 }
 
-/* Wallpaper ONLY inside messages scroll area */
-.messages-container {
-  background: transparent !important;
-}
 
-.messages-container.has-wallpaper {
-  background-size: cover !important;
-  background-position: center !important;
-  background-attachment: local !important;
-}
+
+
 
 /* Sidebar never gets wallpaper */
 .chat-sidebar * {

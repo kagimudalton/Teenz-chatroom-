@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { subscribeToGroupMessages, sendGroupMessage, sendGroupMediaMessage, sendGroupStickerMessage, markGroupAsRead, setGroupDisappearingDuration, setGroupTypingStatus, subscribeToGroupTyping, leaveGroup } from '../../services/groupService.js'
 import { checkImageNSFW } from '../../services/moderationService.js'
+import { useWallpaper } from '../../hooks/useWallpaper.js'
+import { applyWallpaper } from '../../utils/applyWallpaper.js'
 import LazyVideo from './LazyVideo.jsx'
 import { formatTime, isEmojiOnly } from '../../utils/helpers.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
@@ -33,6 +35,9 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [showRecorder, setShowRecorder] = useState(false)
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
   const bottomRef = useRef(null)
+  const messagesContainerRef = useRef(null)
+  const { wallpaper } = useWallpaper()
+  useEffect(() => { applyWallpaper(messagesContainerRef.current, wallpaper) }, [wallpaper])
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
   const textareaRef = useRef(null)
@@ -238,7 +243,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
       </div>
 
       {/* Messages */}
-      <div className="messages-container">
+      <div ref={messagesContainerRef} className="messages-container">
         {loading ? <div className="messages-loading">Loading…</div>
           : messages.length === 0 ? <div className="messages-empty"><p>No messages yet!</p><p>Say hi to the group 👋</p></div>
           : groupedMessages.map((group) => (
