@@ -23,7 +23,9 @@ import { archiveConversation, unarchiveConversation } from '../services/chatServ
 import { archiveGroup, unarchiveGroup } from '../services/groupService.js'
 import { isUnlockedThisSession, markUnlockedThisSession, verifyPin, lockChat, unlockChat } from '../services/lockService.js'
 import LockScreen from '../components/auth/LockScreen.jsx'
-import FullscreenViewer from '../components/ui/FullscreenViewer.jsx'
+import ProfilePhotoViewer from '../components/ui/ProfilePhotoViewer.jsx'
+import { useStories } from '../hooks/useStories.js'
+import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
@@ -31,6 +33,9 @@ import { useContacts } from '../features/contacts/ContactsContext.jsx'
 const ChatPage = () => {
   const { userProfile, user, refreshProfile } = useAuth()
   const { nameOf } = useContacts()
+  useScheduledSender()
+  const { storiesByUser } = useStories()
+  const storyOwnerIds = new Set(storiesByUser.map((g) => g.user?.uid))
   const { conversations, loading: convsLoading } = useConversations()
   const { groups, loading: groupsLoading } = useGroups()
   const callHook = useCall()
@@ -237,7 +242,7 @@ const ChatPage = () => {
       )}
 
       {fullscreenAvatar && (
-        <FullscreenViewer mediaURL={fullscreenAvatar.url} mediaType={fullscreenAvatar.type} onClose={() => setFullscreenAvatar(null)} />
+        <ProfilePhotoViewer url={fullscreenAvatar.url} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
       )}
 
       {activeHoliday && showHolidayEffects && (
@@ -338,11 +343,13 @@ const ChatPage = () => {
                 <div className="conv-avatar-wrap">
                   {type === 'group' ? (
                     data.photoURL
-                      ? <img src={data.photoURL} style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setFullscreenAvatar({ url: data.photoURL, type: 'image' }) }} />
+                      ? <img src={data.photoURL} style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setFullscreenAvatar({ url: data.photoURL, type: 'image', name: data.name }) }} />
                       : <div style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', background: 'var(--accent-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', flexShrink: 0 }}>👥</div>
                   ) : (
                     <>
-                      <UserAvatar user={data.otherUser} size={46} showViewer={true} />
+                      <div className={storyOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring-none'}>
+                        <UserAvatar user={data.otherUser} size={46} showViewer={true} />
+                      </div>
                       {data.otherUser?.isOnline && <span className="online-dot" />}
                     </>
                   )}

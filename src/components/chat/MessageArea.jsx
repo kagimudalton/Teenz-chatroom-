@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useMessages } from '../../hooks/useMessages.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useWallpaper } from '../../hooks/useWallpaper.js'
-import { sendTextMessage, sendMediaMessage, sendStickerMessage, editMessage, EDIT_WINDOW_MS, setTypingStatus, subscribeToTyping, setDisappearingDuration, deleteMessageForUser, deleteMessageForEveryone, pinMessage, unpinMessage, setConversationMuted, clearChatHistory } from '../../services/chatService.js'
+import { sendTextMessage, sendMediaMessage, sendStickerMessage, editMessage, EDIT_WINDOW_MS, setTypingStatus, subscribeToTyping, setDisappearingDuration, deleteMessageForUser, deleteMessageForEveryone, pinMessage, unpinMessage, setConversationMuted, clearChatHistory, openViewOnceMessage } from '../../services/chatService.js'
 import { checkImageNSFW } from '../../services/moderationService.js'
 import { subscribeToUserStatus, formatLastSeen, reportUser, blockUser, unblockUser } from '../../services/userService.js'
 import { formatTime, getStatusIcon, isEmojiOnly } from '../../utils/helpers.js'
@@ -23,6 +23,8 @@ import toast from 'react-hot-toast'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import { saveContact } from '../../services/contactsService.js'
 import { applyWallpaper } from '../../utils/applyWallpaper.js'
+import MessageTicks from '../ui/MessageTicks.jsx'
+import ScheduleModal from './ScheduleModal.jsx'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted }) => {
   const { nameOf, isContact } = useContacts()
@@ -49,6 +51,8 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [replyingTo, setReplyingTo] = useState(null)
   const [forwardMsg, setForwardMsg] = useState(null)
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
+  const [showSchedule, setShowSchedule] = useState(false)
+  const viewOnceNextRef = useRef(false)
   const [contextMenu, setContextMenu] = useState(null)
   const [otherTyping, setOtherTyping] = useState(false)
   const imageInputRef = useRef(null)
@@ -162,6 +166,8 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const handleMediaUpload = async (file, type) => {
     setSending(true)
     setShowMediaMenu(false)
+    const sendViewOnce = viewOnceNextRef.current
+    viewOnceNextRef.current = false
     const activeReply = replyingTo
     setReplyingTo(null)
     try {
@@ -172,12 +178,17 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           return
         }
       }
-      await sendMediaMessage(conversationId, user.uid, otherUser.uid, file, type, null, activeReply, disappearingDuration)
+      await sendMediaMessage(conversationId, user.uid, otherUser.uid, file, type, null, activeReply, disappearingDuration, sendViewOnce)
     } catch (err) {
       toast.error(err.message)
     } finally {
       setSending(false)
     }
+  }
+
+  const handleOpenViewOnce = (msg) => {
+    setFullscreenMedia({ url: msg.mediaURL, type: msg.type })
+    openViewOnceMessage(conversationId, msg.id).catch(() => {})
   }
 
   const handleVoiceNote = async (audioBlob) => {
@@ -334,6 +345,10 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   return (
     <div className="message-area" onClick={() => { setShowMediaMenu(false); setShowMenu(false); setShowEmoji(false); setShowStickers(false); setShowDisappearingMenu(false); setContextMenu(null) }}>
+      {showSchedule && (
+        <ScheduleModal conversationId={conversationId} receiverId={otherUser.uid} initialText={text} onClose={() => setShowSchedule(false)} onScheduled={() => setText('')} />
+      )}
+
       {fullscreenMedia && (
         <FullscreenViewer mediaURL={fullscreenMedia.url} mediaType={fullscreenMedia.type} onClose={() => setFullscreenMedia(null)} />
       )}
@@ -391,7 +406,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <div>
             <div className="msg-header-name">{nameOf(otherUser)}</div>
             <div className={`msg-header-status ${userStatus.isOnline ? 'online' : ''} ${otherTyping ? 'typing' : ''}`}>
-              {statusText}
+              {otherTyping ? <>typing<span className="typing-dots"><i /><i /><i /></span></> : statusText}
             </div>
           </div>
         </div>
@@ -515,10 +530,21 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                           {msg.edited && <span className="msg-edited"> (edited)</span>}
                         </p>
                       )}
-                      {msg.type === 'image' && (
+                      {msg.viewOnce && (msg.type === 'image' || msg.type === 'video') && (
+                        msg.viewOnceOpened ? (
+                          <div className="view-once opened"><span className="view-once-icon">○</span> Opened</div>
+                        ) : msg.senderId === user.uid ? (
+                          <div className="view-once sent"><span className="view-once-icon">①</span> {msg.type === 'image' ? 'Photo' : 'Video'} · view once</div>
+                        ) : (
+                          <button type="button" className="view-once tap" onClick={(e) => { e.stopPropagation(); handleOpenViewOnce(msg) }}>
+                            <span className="view-once-icon">①</span> Tap to view {msg.type === 'image' ? 'photo' : 'video'}
+                          </button>
+                        )
+                      )}
+                      {!msg.viewOnce && msg.type === 'image' && (
                         <img src={msg.mediaURL} alt="Shared" className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />
                       )}
-                  {msg.type === 'video' && (
+                  {!msg.viewOnce && msg.type === 'video' && (
                     <LazyVideo src={msg.mediaURL} className="msg-video" />
                   )}
                   {msg.type === 'audio' && (
@@ -542,7 +568,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                   <div className="msg-meta">
                     <span className="msg-time">{formatTime(msg.createdAt)}</span>
                     {msg.senderId === user.uid && (
-                      <span className={`msg-status ${msg.status}`}>{getStatusIcon(msg.status)}</span>
+                      <span className={`msg-status ${msg.status}`}><MessageTicks status={msg.status} /></span>
                     )}
                   </div>
                 </div>
@@ -605,9 +631,12 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
           {showMediaMenu && (
             <div className="media-menu" onClick={e => e.stopPropagation()}>
-              <button type="button" onClick={() => { imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
-              <button type="button" onClick={() => { videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = false; imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = false; videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
               <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = true; imageInputRef.current?.click(); setShowMediaMenu(false) }}>① Photo · view once</button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = true; videoInputRef.current?.click(); setShowMediaMenu(false) }}>① Video · view once</button>
+              <button type="button" onClick={() => { setShowSchedule(true); setShowMediaMenu(false) }}>🕒 Schedule message</button>
             </div>
           )}
         </div>

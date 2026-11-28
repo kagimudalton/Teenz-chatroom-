@@ -88,9 +88,9 @@ export const sendTextMessage = async (conversationId, senderId, receiverId, text
   return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: text.trim(), mediaURL: null, replyTo: buildReplyTo(replyingTo), disappearingDuration })
 }
 
-export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null) => {
+export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null, viewOnce = false) => {
   const mediaURL = await uploadToCloudinary(file, type, onProgress)
-  return sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL, replyTo: buildReplyTo(replyingTo), disappearingDuration })
+  return sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL, replyTo: buildReplyTo(replyingTo), disappearingDuration, viewOnce: !!viewOnce && (type === 'image' || type === 'video') })
 }
 
 export const sendStickerMessage = async (conversationId, senderId, receiverId, stickerId, disappearingDuration = null) => {
@@ -112,13 +112,18 @@ const sendMessage = async (conversationId, messageData) => {
   const messagesRef = collection(db, 'conversations', conversationId, 'messages')
   const msgRef = doc(messagesRef)
   const expiresAt = messageData.disappearingDuration ? Date.now() + messageData.disappearingDuration : null
-  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
+  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
   batch.set(msgRef, message)
   const convRef = doc(db, 'conversations', conversationId)
   batch.update(convRef, { lastMessage: { text: messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   await batch.commit()
   logEvent('message_sent', { type: messageData.type })
   return message
+}
+
+// Receiver opened a view-once message: mark it and wipe the media link so it can't be opened again.
+export const openViewOnceMessage = async (conversationId, messageId) => {
+  await updateDoc(doc(db, 'conversations', conversationId, 'messages', messageId), { viewOnceOpened: true, mediaURL: null })
 }
 
 export const markMessagesAsDelivered = async (conversationId, currentUserId) => {
