@@ -30,7 +30,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const { nameOf, isContact } = useContacts()
   const { user, refreshProfile } = useAuth()
   const { messages, loading, bottomRef } = useMessages(conversationId)
-  const { wallpaper, updateWallpaper } = useWallpaper()
+  const { wallpaper, hasOwnWallpaper, updateWallpaper } = useWallpaper(conversationId)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [showMediaMenu, setShowMediaMenu] = useState(false)
@@ -354,7 +354,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       )}
 
       {showWallpaper && (
-        <WallpaperPicker currentWallpaper={wallpaper} onClose={() => setShowWallpaper(false)} onWallpaperChange={(wp) => { updateWallpaper(wp) }} />
+        <WallpaperPicker chatId={conversationId} hasOwnWallpaper={hasOwnWallpaper} currentWallpaper={wallpaper} onClose={() => setShowWallpaper(false)} onWallpaperChange={(wp) => { updateWallpaper(wp) }} />
       )}
 
       {forwardMsg && (

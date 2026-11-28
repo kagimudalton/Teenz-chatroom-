@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { uploadToCloudinary } from '../../services/cloudinaryService.js'
-import { doc, updateDoc } from 'firebase/firestore'
+import { doc, updateDoc, deleteField } from 'firebase/firestore'
 import { db } from '../../services/firebase.js'
 import toast from 'react-hot-toast'
 
@@ -18,18 +18,37 @@ export const PRESET_WALLPAPERS = [
   { id: 'green', name: 'Dark Green', type: 'solid', value: '#0d2818' },
 ]
 
-const WallpaperPicker = ({ currentWallpaper, onClose, onWallpaperChange }) => {
+const WallpaperPicker = ({ chatId, hasOwnWallpaper, currentWallpaper, onClose, onWallpaperChange }) => {
   const { user } = useAuth()
   const [selected, setSelected] = useState(currentWallpaper?.id || 'default')
   const [uploading, setUploading] = useState(false)
+  const [applyAll, setApplyAll] = useState(false)
   const fileInputRef = useRef(null)
+
+  // Saves for THIS chat only, or for every chat when "Apply to all chats" is on
+  const saveWallpaper = async (wp) => {
+    const ref = doc(db, 'users', user.uid)
+    if (applyAll || !chatId) {
+      await updateDoc(ref, { wallpaper: wp, chatWallpapers: deleteField() })
+    } else {
+      await updateDoc(ref, { [`chatWallpapers.${chatId}`]: wp })
+    }
+  }
+
+  const handleReset = async () => {
+    try {
+      await updateDoc(doc(db, 'users', user.uid), { [`chatWallpapers.${chatId}`]: deleteField() })
+      toast.success('This chat now uses your default wallpaper')
+      onClose()
+    } catch { toast.error('Could not reset wallpaper') }
+  }
 
   const handleSelect = async (wp) => {
     setSelected(wp.id)
     try {
-      await updateDoc(doc(db, 'users', user.uid), { wallpaper: wp })
+      await saveWallpaper(wp)
       onWallpaperChange(wp)
-      toast.success('Wallpaper set! 🎨')
+      toast.success(applyAll ? 'Wallpaper set for all chats 🎨' : 'Wallpaper set for this chat 🎨')
     } catch (err) {
       toast.error('Failed to save wallpaper')
     }
@@ -42,7 +61,7 @@ const WallpaperPicker = ({ currentWallpaper, onClose, onWallpaperChange }) => {
     try {
       const url = await uploadToCloudinary(file, 'image')
       const wp = { id: 'custom_' + Date.now(), name: 'Custom', type: 'image', value: url }
-      await updateDoc(doc(db, 'users', user.uid), { wallpaper: wp })
+      await saveWallpaper(wp)
       setSelected(wp.id)
       onWallpaperChange(wp)
       toast.success('Custom wallpaper set! 🔥')
@@ -61,6 +80,10 @@ const WallpaperPicker = ({ currentWallpaper, onClose, onWallpaperChange }) => {
           <h2>🎨 Chat Wallpaper</h2>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
+        <label className="wallpaper-scope">
+          <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} />
+          <span>Apply to <b>all chats</b> <small>(off = this chat only)</small></span>
+        </label>
         <div className="wallpaper-grid">
           {PRESET_WALLPAPERS.map((wp) => (
             <button key={wp.id} className={`wallpaper-item ${selected === wp.id ? 'selected' : ''}`} onClick={() => handleSelect(wp)}>
@@ -75,6 +98,9 @@ const WallpaperPicker = ({ currentWallpaper, onClose, onWallpaperChange }) => {
             <span className="wallpaper-name">{uploading ? 'Uploading...' : 'Custom'}</span>
           </label>
         </div>
+        {hasOwnWallpaper && !applyAll && (
+          <button className="wallpaper-reset" onClick={handleReset}>↺ Reset this chat to default</button>
+        )}
       </div>
     </div>
   )
