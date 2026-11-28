@@ -49,8 +49,9 @@ const NewChatModal = ({ onClose, onStartConversation }) => {
     try {
       const convId = await getOrCreateConversation(user.uid, profile.uid)
       onStartConversation(convId, profile)
-    } catch {
-      toast.error('Could not start conversation')
+    } catch (err) {
+      console.error('startChat failed:', err)
+      toast.error(`Could not start chat: ${err?.code || err?.message || 'unknown error'}`, { id: 'start-chat-error' })
     } finally {
       setStarting(null)
     }
