@@ -32,6 +32,25 @@ jobs:
       - name: Install web dependencies
         run: npm install
 
+      - name: Check that the secrets were added
+        env:
+          S1: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          S2: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          S3: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          S4: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          S5: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          S6: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          S7: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
+          S8: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
+        run: |
+          i=0
+          for n in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID VITE_CLOUDINARY_CLOUD_NAME VITE_CLOUDINARY_UPLOAD_PRESET; do
+            i=$((i+1)); v=$(printenv S$i)
+            if [ -z "$v" ]; then echo "::error::GitHub secret $n is missing or empty"; fail=1; fi
+            case "$v" in \"*|\'*) echo "::error::GitHub secret $n starts with a quote mark - remove the quotes"; fail=1;; esac
+          done
+          [ -z "$fail" ] || exit 1
+
       - name: Build the web app (bundled INSIDE the APK, not loaded from a website)
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}

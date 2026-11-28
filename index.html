@@ -12,11 +12,36 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Teenz Chatroom" />
     <meta name="application-name" content="Teenz Chatroom" />
-    <meta name="google-site-verification" content="9joCRBVrcFeLHaF7RgKzXgevouH7asyH3gbOvwheDgs" />
+    <meta name="google-site-verification" content="CvTZ3A6DN7ePhBnli1sEpXr-n1ha8-_ku727qa4K_9I" />
     <title>Teenz Chatroom</title>
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Startup safety net: if the app crashes before anything appears, show WHY instead of a blank screen.
+      (function () {
+        function show(msg) {
+          var d = document.getElementById('fatal-error');
+          if (!d) {
+            d = document.createElement('pre');
+            d.id = 'fatal-error';
+            d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:24px;background:#0F0C29;color:#ffb4b4;font:13px/1.5 monospace;white-space:pre-wrap;overflow:auto';
+            document.body.appendChild(d);
+          }
+          d.textContent = 'Teenz Chat could not start\n\n' + msg + '\n\nPlease screenshot this and send it to the developer.';
+        }
+        function rootEmpty() { var r = document.getElementById('root'); return r && r.children.length === 0; }
+        window.addEventListener('error', function (e) {
+          if (!rootEmpty()) return;
+          var t = e.target && e.target.src ? 'Failed to load: ' + e.target.src : (e.message || 'Unknown error') + ' (' + (e.filename || '') + ':' + (e.lineno || '') + ')';
+          show(t);
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          if (rootEmpty()) show('Unhandled error: ' + (e.reason && (e.reason.message || e.reason)));
+        });
+        setTimeout(function () { if (rootEmpty()) show('The app did not start within 8 seconds.'); }, 8000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

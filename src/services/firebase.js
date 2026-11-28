@@ -13,6 +13,10 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 }
 
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId) {
+  throw new Error('Missing Firebase settings in this build (VITE_FIREBASE_API_KEY / PROJECT_ID / APP_ID are empty). Check the GitHub secrets.')
+}
+
 const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const setAuthPersistence = async (rememberMe = true) => {
