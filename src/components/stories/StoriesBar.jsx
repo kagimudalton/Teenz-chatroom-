@@ -9,8 +9,12 @@ import TextStoryComposer from './TextStoryComposer.jsx'
 import AudioStoryComposer from './AudioStoryComposer.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
+
+const MENU_HEIGHT_ESTIMATE = 220
 
 const StoriesBar = () => {
+  const { nameOf } = useContacts()
   const { user, userProfile } = useAuth()
   const { storiesByUser, loading } = useStories()
   const [viewingStories, setViewingStories] = useState(null)
@@ -27,7 +31,10 @@ const StoriesBar = () => {
     e.stopPropagation()
     if (!showAddMenu && fabRef.current) {
       const rect = fabRef.current.getBoundingClientRect()
-      setMenuPosition({ left: rect.left, top: rect.top })
+      const spaceBelow = window.innerHeight - rect.bottom
+      const openUpward = spaceBelow < MENU_HEIGHT_ESTIMATE && rect.top > spaceBelow
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - 200))
+      setMenuPosition({ left, top: openUpward ? rect.top : rect.bottom, direction: openUpward ? 'up' : 'down' })
     }
     setShowAddMenu(v => !v)
   }
@@ -89,7 +96,7 @@ const StoriesBar = () => {
               <>
                 <div className="story-add-menu-backdrop" onClick={() => setShowAddMenu(false)} />
                 <div
-                  className="story-add-menu story-add-menu-portal"
+                  className={`story-add-menu story-add-menu-portal story-add-menu-${menuPosition.direction}`}
                   style={{ left: menuPosition.left, top: menuPosition.top }}
                   onClick={e => e.stopPropagation()}
                 >
@@ -126,7 +133,7 @@ const StoriesBar = () => {
               <div className="story-circle has-story">
                 <UserAvatar user={storyUser} size={46} />
               </div>
-              <span className="story-label">{storyUser.username?.slice(0, 8) || 'User'}</span>
+              <span className="story-label">{nameOf(storyUser).slice(0, 8)}</span>
             </button>
           ))
         )}

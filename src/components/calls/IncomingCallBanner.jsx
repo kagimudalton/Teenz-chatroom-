@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { startRingtone, stopRingtone } from '../../services/ringtoneService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import { PhoneAcceptIcon, PhoneDeclineIcon } from './CallIcons.jsx'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 
 const IncomingCallBanner = ({ call, callerUser, onAccept, onReject }) => {
+  const { nameOf } = useContacts()
   const [visible, setVisible] = useState(false)
   const [timeLeft, setTimeLeft] = useState(30)
 
@@ -45,7 +47,7 @@ const IncomingCallBanner = ({ call, callerUser, onAccept, onReject }) => {
           <UserAvatar user={callerUser} size={52} />
         </div>
         <div className="incoming-call-text">
-          <div className="incoming-call-name">{callerUser?.username || 'Someone'}</div>
+          <div className="incoming-call-name">{callerUser ? nameOf(callerUser) : 'Someone'}</div>
           <div className="incoming-call-type">
             {call.type === 'video' ? '📹' : '📞'} Incoming {call.type} call
           </div>

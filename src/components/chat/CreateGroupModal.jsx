@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react'
-import { searchUsers } from '../../services/chatService.js'
+import { useState, useRef, useEffect } from 'react'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
+import { getUserProfile } from '../../services/contactsService.js'
 import { createGroup } from '../../services/groupService.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
@@ -10,20 +11,24 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
   const [step, setStep] = useState(1)
   const [groupName, setGroupName] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState([])
+  const { contacts, nameOf } = useContacts()
+  const [profiles, setProfiles] = useState([])
   const [selectedMembers, setSelectedMembers] = useState([])
   const [groupPhoto, setGroupPhoto] = useState(null)
   const [groupPhotoPreview, setGroupPhotoPreview] = useState(null)
   const [creating, setCreating] = useState(false)
   const fileInputRef = useRef(null)
 
-  const handleSearch = async (e) => {
-    const val = e.target.value
-    setSearchQuery(val)
-    if (val.length < 2) { setSearchResults([]); return }
-    const results = await searchUsers(val, user.uid)
-    setSearchResults(results)
-  }
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(Object.keys(contacts).map(getUserProfile)).then((list) => { if (!cancelled) setProfiles(list) })
+    return () => { cancelled = true }
+  }, [contacts])
+
+  const handleSearch = (e) => setSearchQuery(e.target.value)
+  const searchResults = profiles
+    .filter((u) => nameOf(u).toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
 
   const toggleMember = (member) => {
     setSelectedMembers(prev =>
@@ -79,7 +84,7 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
               type="text"
               value={searchQuery}
               onChange={handleSearch}
-              placeholder="Search users..."
+              placeholder="Search your contacts..."
               autoFocus
             />
 
@@ -89,7 +94,7 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
                 {selectedMembers.map(m => (
                   <div key={m.uid} className="selected-member-chip">
                     <UserAvatar user={m} size={24} />
-                    <span>{m.username}</span>
+                    <span>{nameOf(m)}</span>
                     <button onClick={() => toggleMember(m)}>✕</button>
                   </div>
                 ))}
@@ -97,6 +102,7 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
             )}
 
             <div className="search-results">
+              {profiles.length === 0 && <div className="search-empty">Save contacts first (New chat → Add new), then add them to groups.</div>}
               {searchResults.map(u => (
                 <button
                   key={u.uid}
@@ -105,8 +111,7 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
                 >
                   <UserAvatar user={u} size={42} />
                   <div className="result-info">
-                    <span className="result-name">{u.username}</span>
-                    {u.bio && <span className="result-bio">{u.bio}</span>}
+                    <span className="result-name">{nameOf(u)}</span>
                   </div>
                   {selectedMembers.find(m => m.uid === u.uid) && <span style={{ color: 'var(--accent-purple)' }}>✓</span>}
                 </button>
@@ -159,7 +164,7 @@ const CreateGroupModal = ({ onClose, onGroupCreated }) => {
                 {selectedMembers.map(m => (
                   <div key={m.uid} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--surface)', padding: '4px 10px', borderRadius: 'var(--radius-full)' }}>
                     <UserAvatar user={m} size={20} />
-                    <span style={{ fontSize: '0.8rem' }}>{m.username}</span>
+                    <span style={{ fontSize: '0.8rem' }}>{nameOf(m)}</span>
                   </div>
                 ))}
               </div>

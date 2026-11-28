@@ -1,34 +1,23 @@
 import { useState, useEffect } from 'react'
 import { subscribeToStories } from '../services/storiesService.js'
-import { getContactIds } from '../services/chatService.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
+import { useContacts } from '../features/contacts/ContactsContext.jsx'
 
+// You see your own stories + stories of people YOU saved (one-directional, like WhatsApp)
 export const useStories = () => {
   const { user } = useAuth()
+  const { contactIds, ready } = useContacts()
   const [storiesByUser, setStoriesByUser] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!user) return
-    let unsubscribe = null
-    let cancelled = false
-
-    getContactIds(user.uid).then((contactIds) => {
-      if (cancelled) return
-      unsubscribe = subscribeToStories(user.uid, contactIds, (grouped) => {
-        setStoriesByUser(grouped)
-        setLoading(false)
-      })
-    }).catch((err) => {
-      console.warn('Failed to load contacts for stories:', err)
+    if (!user || !ready) return
+    const unsubscribe = subscribeToStories(user.uid, contactIds, (grouped) => {
+      setStoriesByUser(grouped)
       setLoading(false)
     })
-
-    return () => {
-      cancelled = true
-      if (unsubscribe) unsubscribe()
-    }
-  }, [user])
+    return () => unsubscribe()
+  }, [user, ready, contactIds])
 
   return { storiesByUser, loading }
 }

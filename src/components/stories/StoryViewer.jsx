@@ -5,10 +5,12 @@ import { formatStoryExpiry } from '../../utils/helpers.js'
 import { STORY_BACKGROUNDS } from './TextStoryComposer.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 
 const STORY_DURATION_MS = 5000
 
 const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
+  const { nameOf } = useContacts()
   const { user: storyUser, stories } = storyGroup
   const [currentIndex, setCurrentIndex] = useState(0)
   const [progress, setProgress] = useState(0)
@@ -107,7 +109,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
         <div className="story-user-info">
           <UserAvatar user={storyUser} size={36} />
           <div>
-            <span className="story-username">{storyUser.username}</span>
+            <span className="story-username">{nameOf(storyUser)}</span>
             <span className="story-expiry">{formatStoryExpiry(currentStory.expiresAt)}</span>
           </div>
         </div>
@@ -160,7 +162,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
           <input
             type="text"
             className="story-reply-input"
-            placeholder={`Reply to ${storyUser.username}...`}
+            placeholder={`Reply to ${nameOf(storyUser)}...`}
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             onFocus={() => setPaused(true)}

@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { registerUsername, releaseUsername } from '../services/contactsService.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { doc, updateDoc } from 'firebase/firestore'
 import { db } from '../services/firebase.js'
@@ -25,12 +26,15 @@ const ProfilePage = ({ onClose }) => {
     if (username.length < 3) { toast.error('Username must be at least 3 characters'); return }
     setSaving(true)
     try {
+      const oldName = userProfile?.username
       await updateDoc(doc(db, 'users', user.uid), {
         username: username.trim(),
         bio: bio.trim(),
         showLastSeen,
       })
       await updateProfile(auth.currentUser, { displayName: username.trim() })
+      if (oldName && oldName.trim().toLowerCase() !== username.trim().toLowerCase()) await releaseUsername(oldName)
+      await registerUsername(user.uid, username.trim())
       await refreshProfile()
       toast.success('Profile updated! ✅')
       onClose()

@@ -4,17 +4,6 @@ import { uploadToCloudinary } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
 import { generateConversationId } from '../utils/helpers.js'
 
-export const getContactIds = async (userId) => {
-  const q = query(collection(db, 'conversations'), where('participants', 'array-contains', userId))
-  const snap = await getDocs(q)
-  const contactIds = new Set()
-  snap.docs.forEach((d) => {
-    const participants = d.data().participants || []
-    participants.forEach((p) => { if (p !== userId) contactIds.add(p) })
-  })
-  return contactIds
-}
-
 export const logCallMessage = async (conversationId, callerId, receiverId, callType, callStatus, durationSeconds = null) => {
   const statusText = {
     completed: 'Call ended',
@@ -201,13 +190,6 @@ export const subscribeToConversations = (userId, callback) => {
     console.warn('Conversations snapshot error:', err)
     callback([])
   })
-}
-
-export const searchUsers = async (searchTerm, currentUserId) => {
-  if (!searchTerm || searchTerm.length < 2) return []
-  const q = query(collection(db, 'users'), where('username', '>=', searchTerm), where('username', '<=', searchTerm + '\uf8ff'), limit(10))
-  const snap = await getDocs(q)
-  return snap.docs.map((d) => d.data()).filter((u) => u.uid !== currentUserId)
 }
 
 export const deleteMessageForUser = async (conversationId, messageId, userId) => {

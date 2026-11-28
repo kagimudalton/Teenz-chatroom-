@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './features/auth/AuthContext.jsx'
+import { ContactsProvider } from './features/contacts/ContactsContext.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
@@ -12,6 +13,7 @@ const App = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ContactsProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -21,6 +23,7 @@ const App = () => {
           <Route path="/" element={<Navigate to="/chat" replace />} />
           <Route path="*" element={<Navigate to="/chat" replace />} />
         </Routes>
+        </ContactsProvider>
         <Toaster
           position="top-center"
           toastOptions={{

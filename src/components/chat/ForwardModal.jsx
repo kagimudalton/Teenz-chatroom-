@@ -4,8 +4,10 @@ import { useConversations } from '../../hooks/useConversations.js'
 import { forwardMessage, getOrCreateConversation } from '../../services/chatService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 
 const ForwardModal = ({ message, onClose }) => {
+  const { nameOf } = useContacts()
   const { user } = useAuth()
   const { conversations } = useConversations()
   const [forwarding, setForwarding] = useState(null)
@@ -15,7 +17,7 @@ const ForwardModal = ({ message, onClose }) => {
     try {
       const convId = await getOrCreateConversation(user.uid, conv.otherUser.uid)
       await forwardMessage(convId, user.uid, conv.otherUser.uid, message)
-      toast.success(`Forwarded to ${conv.otherUser.username}! ↗️`)
+      toast.success(`Forwarded to ${nameOf(conv.otherUser)}! ↗️`)
       onClose()
     } catch (err) {
       toast.error('Failed to forward message')
@@ -44,7 +46,7 @@ const ForwardModal = ({ message, onClose }) => {
             >
               <UserAvatar user={conv.otherUser} size={42} />
               <div className="result-info">
-                <span className="result-name">{conv.otherUser?.username}</span>
+                <span className="result-name">{nameOf(conv.otherUser)}</span>
               </div>
               <span className="result-action">
                 {forwarding === conv.id ? '…' : '↗️'}

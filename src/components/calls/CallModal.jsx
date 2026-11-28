@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import { MicIcon, MicOffIcon, VideoIcon, VideoOffIcon, ScreenShareIcon, PhoneHangupIcon } from './CallIcons.jsx'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 
 const CallModal = ({ callHook, otherUser, onClose }) => {
+  const { nameOf } = useContacts()
   const {
     callState, callType,
     isMuted, isCameraOff, isScreenSharing,
@@ -57,7 +59,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
             <div className="call-avatar-ring">
               <UserAvatar user={otherUser} size={110} />
             </div>
-            <div className="call-name">{otherUser?.username || 'User'}</div>
+            <div className="call-name">{nameOf(otherUser)}</div>
             <div className={`call-state-label ${callState === 'calling' ? 'pulse' : ''}`}>
               {stateLabel}
             </div>

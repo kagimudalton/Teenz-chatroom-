@@ -2,7 +2,6 @@ import { collection, doc, addDoc, getDocs, getDoc, setDoc, query, where, orderBy
 import { db } from './firebase.js'
 import { uploadStoryMedia } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
-import { getContactIds } from './chatService.js'
 
 const STORY_DURATION_MS = 24 * 60 * 60 * 1000
 

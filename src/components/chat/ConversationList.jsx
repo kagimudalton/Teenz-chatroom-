@@ -1,9 +1,11 @@
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { formatTimestamp, truncate } from '../../utils/helpers.js'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
 
 const ConversationList = ({ conversations, loading, activeId, onSelect }) => {
   const { user } = useAuth()
+  const { nameOf } = useContacts()
 
   if (loading) {
     return (
@@ -44,7 +46,7 @@ const ConversationList = ({ conversations, loading, activeId, onSelect }) => {
             </div>
             <div className="conv-info">
               <div className="conv-top">
-                <span className="conv-name">{conv.otherUser?.username || 'Unknown'}</span>
+                <span className="conv-name">{conv.otherUser ? nameOf(conv.otherUser) : 'Unknown'}</span>
                 <span className="conv-time">{formatTimestamp(conv.lastMessageAt)}</span>
               </div>
               <div className="conv-bottom">

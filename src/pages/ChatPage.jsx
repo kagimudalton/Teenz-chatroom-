@@ -10,7 +10,6 @@ import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
-import ContactSync from '../components/chat/ContactSync.jsx'
 import UserAvatar from '../components/ui/UserAvatar.jsx'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
 import CallModal from '../components/calls/CallModal.jsx'
@@ -27,16 +26,17 @@ import LockScreen from '../components/auth/LockScreen.jsx'
 import FullscreenViewer from '../components/ui/FullscreenViewer.jsx'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
+import { useContacts } from '../features/contacts/ContactsContext.jsx'
 
 const ChatPage = () => {
   const { userProfile, user, refreshProfile } = useAuth()
+  const { nameOf } = useContacts()
   const { conversations, loading: convsLoading } = useConversations()
   const { groups, loading: groupsLoading } = useGroups()
   const callHook = useCall()
   const [activeChat, setActiveChat] = useState(null)
   const [showNewChat, setShowNewChat] = useState(false)
   const [showCreateGroup, setShowCreateGroup] = useState(false)
-  const [showContacts, setShowContacts] = useState(false)
   const [showThemePicker, setShowThemePicker] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showCallModal, setShowCallModal] = useState(false)
@@ -80,7 +80,7 @@ const ChatPage = () => {
       const isMuted = conv.mutedFor?.[user?.uid]
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
         showMessageNotification({
-          title: conv.otherUser?.username || 'New message',
+          title: conv.otherUser ? nameOf(conv.otherUser) : 'New message',
           body: conv.lastMessage.type === 'text' ? truncate(conv.lastMessage.text, 80) : `📎 ${conv.lastMessage.type}`,
           icon: conv.otherUser?.photoURL,
           tag: `conv-${conv.id}`,
@@ -277,13 +277,6 @@ const ChatPage = () => {
         />
       )}
 
-      {showContacts && (
-        <ContactSync
-          onStartConversation={handleStartConversation}
-          onClose={() => setShowContacts(false)}
-        />
-      )}
-
       {showThemePicker && <ThemePicker onClose={() => setShowThemePicker(false)} />}
       {showProfile && <ProfilePage onClose={() => setShowProfile(false)} />}
 
@@ -315,9 +308,8 @@ const ChatPage = () => {
         <StoriesBar />
 
         <div className="sidebar-actions" style={{ display: 'flex', gap: 6, padding: '10px 12px' }}>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowNewChat(true)}>✏️ Chat</button>
+          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowNewChat(true)}>👤 Contacts</button>
           <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowCreateGroup(true)}>👥 Group</button>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowContacts(true)}>👤 People</button>
         </div>
 
         <div className="conv-list">
@@ -359,7 +351,7 @@ const ChatPage = () => {
                   <div className="conv-top">
                     <span className="conv-name">
                       {userProfile?.security?.lockedChatIds?.includes(data.id) && '🔒 '}
-                      {type === 'group' ? data.name : data.otherUser?.username || 'Unknown'}
+                      {type === 'group' ? data.name : data.otherUser ? nameOf(data.otherUser) : 'Unknown'}
                     </span>
                     <span className="conv-time">{formatTimestamp(data.lastMessageAt)}</span>
                   </div>

@@ -20,8 +20,11 @@ import FormattedText from './FormattedText.jsx'
 import MessageReactions from './MessageReactions.jsx'
 import ForwardModal from './ForwardModal.jsx'
 import toast from 'react-hot-toast'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
+import { saveContact } from '../../services/contactsService.js'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted }) => {
+  const { nameOf, isContact } = useContacts()
   const { user, refreshProfile } = useAuth()
   const { messages, loading, bottomRef } = useMessages(conversationId)
   const { wallpaper, updateWallpaper } = useWallpaper()
@@ -316,11 +319,11 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       if (isBlocked) {
         await unblockUser(user.uid, otherUser.uid)
         await refreshProfile()
-        toast.success(`Unblocked ${otherUser.username}`)
+        toast.success(`Unblocked ${nameOf(otherUser)}`)
       } else {
         await blockUser(user.uid, otherUser.uid)
         await refreshProfile()
-        toast.success(`Blocked ${otherUser.username}`)
+        toast.success(`Blocked ${nameOf(otherUser)}`)
         onExitChat?.()
       }
     } catch {
@@ -400,7 +403,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         <div className="msg-header-user">
           <UserAvatar user={otherUser} size={38} showViewer={true} />
           <div>
-            <div className="msg-header-name">{otherUser.username}</div>
+            <div className="msg-header-name">{nameOf(otherUser)}</div>
             <div className={`msg-header-status ${userStatus.isOnline ? 'online' : ''} ${otherTyping ? 'typing' : ''}`}>
               {statusText}
             </div>
@@ -465,7 +468,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                     className="msg-search-result-item"
                     onClick={() => { scrollToMessage(m.messageId || m.id); setShowSearch(false) }}
                   >
-                    <span className="msg-search-result-sender">{m.senderId === user.uid ? 'You' : otherUser.username}</span>
+                    <span className="msg-search-result-sender">{m.senderId === user.uid ? 'You' : nameOf(otherUser)}</span>
                     <span className="msg-search-result-text">{m.text}</span>
                   </button>
                 ))
@@ -495,7 +498,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         ) : messages.length === 0 ? (
           <div className="messages-empty">
             <p>No messages yet!</p>
-            <p>Say hi to {otherUser.username} 👋</p>
+            <p>Say hi to {nameOf(otherUser)} 👋</p>
           </div>
         ) : groupedMessages.map((group) => (
           <div key={group.dateLabel}>
@@ -598,9 +601,16 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         <FormattingToolbar onFormat={handleFormat} />
       )}
 
+      {!isContact(otherUser.uid) && !isBlocked && (
+        <div className="save-contact-banner">
+          <span>{otherUser.username} isn't in your contacts</span>
+          <button onClick={async () => { try { await saveContact(user.uid, otherUser.uid, ''); toast.success('Contact saved') } catch { toast.error('Could not save') } }}>Save contact</button>
+        </div>
+      )}
+
       {isBlocked ? (
         <div className="blocked-banner">
-          <p>🚫 You've blocked {otherUser.username}. Unblock them to send messages.</p>
+          <p>🚫 You've blocked {nameOf(otherUser)}. Unblock them to send messages.</p>
           <button onClick={handleToggleBlock}>Unblock</button>
         </div>
       ) : (
@@ -625,7 +635,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}>🎨</button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
         </div>
-        <textarea ref={textareaRef} className="msg-input" value={text} onChange={handleTyping} onKeyDown={handleKeyDown} onSelect={handleTextSelect} placeholder={`Message ${otherUser.username}…`} rows={1} maxLength={2000} spellCheck="true" lang="en" />
+        <textarea ref={textareaRef} className="msg-input" value={text} onChange={handleTyping} onKeyDown={handleKeyDown} onSelect={handleTextSelect} placeholder={`Message ${nameOf(otherUser)}…`} rows={1} maxLength={2000} spellCheck="true" lang="en" />
         <button type="submit" className={`send-btn ${text.trim() ? 'active' : ''}`} disabled={!text.trim() || sending} />
       </form>
       )}

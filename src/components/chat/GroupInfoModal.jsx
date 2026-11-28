@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getMemberProfiles, removeGroupMember, promoteToAdmin, demoteFromAdmin, addGroupMember, leaveGroup } from '../../services/groupService.js'
-import { searchUsers } from '../../services/chatService.js'
+import { useContacts } from '../../features/contacts/ContactsContext.jsx'
+import { getUserProfile } from '../../services/contactsService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
 
@@ -9,7 +10,8 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
   const [loading, setLoading] = useState(true)
   const [showAddMember, setShowAddMember] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
-  const [searchResults, setSearchResults] = useState([])
+  const { contacts, nameOf } = useContacts()
+  const [contactProfiles, setContactProfiles] = useState([])
 
   const isAdmin = (group.admins || []).includes(currentUserId)
 
@@ -24,12 +26,16 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
     setLoading(false)
   }
 
-  const handleSearch = async (term) => {
-    setSearchTerm(term)
-    if (term.length < 2) { setSearchResults([]); return }
-    const results = await searchUsers(term, currentUserId)
-    setSearchResults(results.filter(r => !(group.members || []).includes(r.uid)))
-  }
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(Object.keys(contacts).map(getUserProfile)).then((list) => { if (!cancelled) setContactProfiles(list) })
+    return () => { cancelled = true }
+  }, [contacts])
+
+  const handleSearch = (term) => setSearchTerm(term)
+  const searchResults = contactProfiles
+    .filter(r => !(group.members || []).includes(r.uid))
+    .filter(r => nameOf(r).toLowerCase().includes(searchTerm.trim().toLowerCase()))
 
   const handleAddMember = async (userId) => {
     try {
@@ -37,7 +43,6 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
       toast.success('Member added!')
       setShowAddMember(false)
       setSearchTerm('')
-      setSearchResults([])
       loadMembers()
     } catch {
       toast.error('Failed to add member')
@@ -105,7 +110,7 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
               type="text"
               className="lock-pin-input"
               style={{ letterSpacing: 'normal', fontSize: '0.9rem', textAlign: 'left' }}
-              placeholder="Search by username..."
+              placeholder="Search your contacts..."
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
               autoFocus
@@ -114,7 +119,7 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
               <button key={res.uid} className="search-result-item" onClick={() => handleAddMember(res.uid)}>
                 <UserAvatar user={res} size={38} />
                 <div className="result-info">
-                  <span className="result-name">{res.username}</span>
+                  <span className="result-name">{nameOf(res)}</span>
                 </div>
                 <span className="result-action">+ Add</span>
               </button>
@@ -134,7 +139,7 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
                   <UserAvatar user={member} size={42} />
                   <div className="account-switcher-info">
                     <span className="account-switcher-name">
-                      {member.username} {member.uid === currentUserId && '(You)'}
+                      {nameOf(member)} {member.uid === currentUserId && '(You)'}
                     </span>
                     {memberIsAdmin && <span className="account-switcher-email">Admin</span>}
                   </div>
@@ -149,7 +154,7 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
                       </button>
                       <button
                         className="account-switcher-remove"
-                        onClick={() => handleRemoveMember(member.uid, member.username)}
+                        onClick={() => handleRemoveMember(member.uid, nameOf(member))}
                         title="Remove"
                       >✕</button>
                     </div>
