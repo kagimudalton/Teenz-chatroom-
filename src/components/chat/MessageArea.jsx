@@ -77,7 +77,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   // Apply wallpaper directly to DOM
   useEffect(() => {
-    applyWallpaper(messagesContainerRef.current, wallpaper)
+    applyWallpaper(messagesContainerRef.current?.closest('.message-area'), wallpaper)
   }, [wallpaper])
 
   const handleTyping = (e) => {

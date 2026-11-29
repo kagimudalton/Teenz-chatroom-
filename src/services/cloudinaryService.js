@@ -24,7 +24,7 @@ export const uploadToCloudinary = async (file, type, onProgress = null) => {
 }
 
 export const uploadAvatar = async (file) => {
-  if (file.size > 5 * 1024 * 1024) throw new Error('Profile photo must be under 5MB')
+  if (file.size > 10 * 1024 * 1024) throw new Error('Profile photo must be under 10MB')
   const formData = new FormData()
   formData.append('file', file)
   formData.append('upload_preset', UPLOAD_PRESET)

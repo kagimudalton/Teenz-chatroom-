@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getInitials } from '../../utils/helpers.js'
+import { hdUrl, thumbUrl } from '../../utils/imageQuality.js'
 import ProfilePhotoViewer from './ProfilePhotoViewer.jsx'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 
@@ -39,7 +40,7 @@ const UserAvatar = ({ user, size = 40, showViewer = false }) => {
     <>
       {hasPhoto ? (
         <img
-          src={user.photoURL}
+          src={thumbUrl(user.photoURL, size)}
           alt={user?.username || 'User'}
           style={{ ...baseStyle, objectFit: 'cover' }}
           referrerPolicy="no-referrer"
@@ -69,7 +70,7 @@ const UserAvatar = ({ user, size = 40, showViewer = false }) => {
       )}
 
       {viewerOpen && (
-        <ProfilePhotoViewer url={user.photoURL} name={nameOf(user)} subtitle={user.bio || (user.isOnline ? "Online" : "")} onClose={() => setViewerOpen(false)} />
+        <ProfilePhotoViewer url={hdUrl(user.photoURL)} name={nameOf(user)} subtitle={user.bio || (user.isOnline ? "Online" : "")} onClose={() => setViewerOpen(false)} />
       )}
     </>
   )

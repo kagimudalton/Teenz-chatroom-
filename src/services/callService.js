@@ -169,8 +169,9 @@ export const getLocalStream = async (videoEnabled = true, audioEnabled = true) =
         channelCount: 1,
       } : false,
       video: videoEnabled ? {
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 30 },
         facingMode: 'user',
       } : false,
     }

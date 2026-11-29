@@ -29,6 +29,8 @@ import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
+import { hdUrl } from '../utils/imageQuality.js'
+import { useAndroidBack } from '../hooks/useAndroidBack.js'
 
 const ChatPage = () => {
   const { userProfile, user, refreshProfile } = useAuth()
@@ -176,6 +178,24 @@ const ChatPage = () => {
     }
   }
 
+  // Phone Back button: close whatever is on top, then go back a screen; at the top it minimises the app
+  const backHandlerRef = useRef(null)
+  backHandlerRef.current = () => {
+    if (showCallModal) return true // never hang up a call by accident
+    const overlays = document.querySelectorAll('.story-viewer .story-close-btn, .ppv, .fullscreen-viewer, .report-reason-overlay, .conv-context-overlay, .modal-overlay')
+    if (overlays.length) { overlays[overlays.length - 1].click(); return true }
+    if (fullscreenAvatar) { setFullscreenAvatar(null); return true }
+    if (archiveContextMenu) { setArchiveContextMenu(null); return true }
+    if (showProfile) { setShowProfile(false); return true }
+    if (showThemePicker) { setShowThemePicker(false); return true }
+    if (showNewChat) { setShowNewChat(false); return true }
+    if (showCreateGroup) { setShowCreateGroup(false); return true }
+    if (activeChat && !sidebarOpen) { setSidebarOpen(true); return true }
+    if (sidebarTab !== 'all') { setSidebarTab('all'); return true }
+    return false
+  }
+  useAndroidBack(backHandlerRef)
+
   const handleStartCall = (type) => {
     if (!activeChat || activeChat.type !== 'dm') return
     callHook.startCall(activeChat.data.otherUser.uid, activeChat.data.otherUser, type)
@@ -242,7 +262,7 @@ const ChatPage = () => {
       )}
 
       {fullscreenAvatar && (
-        <ProfilePhotoViewer url={fullscreenAvatar.url} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
+        <ProfilePhotoViewer url={hdUrl(fullscreenAvatar.url)} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
       )}
 
       {activeHoliday && showHolidayEffects && (
