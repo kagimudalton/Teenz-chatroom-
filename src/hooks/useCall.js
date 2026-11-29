@@ -66,6 +66,38 @@ export const useCall = () => {
     }
   }, [])
 
+  const hangUpRef = useRef(null)
+  const [diag, setDiag] = useState('')
+
+  // The call only counts as "connected" once media can really flow (ICE connected),
+  // not just because the other side's answer arrived.
+  const markActive = () => {
+    if (reachedActiveRef.current) return
+    reachedActiveRef.current = true
+    callStartTimeRef.current = Date.now()
+    setCallState('active')
+  }
+
+  const watchConnection = (pc) => {
+    let dropTimer = null
+    pc.addEventListener('iceconnectionstatechange', () => {
+      if (['connected', 'completed'].includes(pc.iceConnectionState)) markActive()
+    })
+    pc.addEventListener('connectionstatechange', () => {
+      const s = pc.connectionState
+      if (s === 'connected') markActive()
+      if (s === 'failed') {
+        setError("Couldn't connect the call. Your networks may be blocking a direct connection.")
+        hangUpRef.current?.()
+      } else if (s === 'closed') {
+        hangUpRef.current?.()
+      } else if (s === 'disconnected') {
+        // mobile networks flicker; only give up if it does not recover
+        dropTimer = setTimeout(() => { if (pc.connectionState === 'disconnected') hangUpRef.current?.() }, 10000)
+      } else if (dropTimer) { clearTimeout(dropTimer); dropTimer = null }
+    })
+  }
+
   const startCall = useCallback(async (partnerId, partnerUser, type = 'video') => {
     try {
       setError(null)
@@ -102,17 +134,9 @@ export const useCall = () => {
           remoteStreamRef.current.addTrack(event.track)
         }
         attachStream(remoteVideoRef, remoteStreamRef.current)
-        setCallState('active')
-        reachedActiveRef.current = true
-        callStartTimeRef.current = Date.now()
       }
 
-      peerConnection.onconnectionstatechange = () => {
-        console.log('Connection state:', peerConnection.connectionState)
-        if (['disconnected', 'failed', 'closed'].includes(peerConnection.connectionState)) {
-          hangUp()
-        }
-      }
+      watchConnection(peerConnection)
 
       // Watch the call doc for the ENTIRE call lifecycle — covers the other
       // side declining, not answering in time, or hanging up mid-call.
@@ -166,16 +190,9 @@ export const useCall = () => {
           remoteStreamRef.current.addTrack(event.track)
         }
         attachStream(remoteVideoRef, remoteStreamRef.current)
-        setCallState('active')
-        reachedActiveRef.current = true
       }
 
-      peerConnection.onconnectionstatechange = () => {
-        console.log('Connection state (receiver):', peerConnection.connectionState)
-        if (['disconnected', 'failed', 'closed'].includes(peerConnection.connectionState)) {
-          hangUp()
-        }
-      }
+      watchConnection(peerConnection)
 
       // Watch the call doc so we know immediately if the caller hangs up,
       // rather than waiting for slow ICE disconnect detection.
@@ -304,7 +321,29 @@ export const useCall = () => {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
+  hangUpRef.current = hangUp
+
+  // Small live read-out shown in the call screen, so we can see exactly where a call is stuck
+  useEffect(() => {
+    if (callState === 'idle') { setDiag(''); return }
+    const t = setInterval(() => {
+      const pc = peerConnectionRef.current
+      const ls = localStreamRef.current
+      const rs = remoteStreamRef.current
+      setDiag([
+        pc ? `ice:${pc.iceConnectionState}` : 'ice:-',
+        pc ? `net:${pc.connectionState}` : 'net:-',
+        `mic:${ls ? ls.getAudioTracks().length : 0}`,
+        `cam:${ls ? ls.getVideoTracks().length : 0}`,
+        `remote-audio:${rs ? rs.getAudioTracks().length : 0}`,
+        `remote-video:${rs ? rs.getVideoTracks().length : 0}`,
+      ].join('  '))
+    }, 1000)
+    return () => clearInterval(t)
+  }, [callState])
+
   return {
+    diag,
     callState, callType, callPartner, incomingCall,
     isMuted, isCameraOff, isScreenSharing, error,
     localVideoRef, remoteVideoRef, remoteStreamRef,

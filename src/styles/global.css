@@ -3535,3 +3535,7 @@ img[referrerpolicy="no-referrer"] {
 .message-area[data-wp] .messages-container{background:transparent!important}
 .message-area[data-wp] .msg-header,
 .message-area[data-wp] .msg-input-bar{background:rgba(15,12,41,.72)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+
+/* ─── CALL ERROR / DIAGNOSTICS ─── */
+.call-error{position:absolute;left:16px;right:16px;bottom:150px;z-index:6;padding:10px 14px;border-radius:12px;background:rgba(255,107,107,.18);border:1px solid rgba(255,107,107,.5);color:#ffd0d0;font-size:.84rem;text-align:center}
+.call-diag{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:6;font:11px/1.4 monospace;color:rgba(255,255,255,.55);text-align:center;pointer-events:none}

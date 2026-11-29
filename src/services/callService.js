@@ -1,20 +1,44 @@
 import { doc, collection, setDoc, getDoc, updateDoc, addDoc, onSnapshot, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase.js'
 
-const ICE_SERVERS = {
-  iceServers: [
+const STUN_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun4.l.google.com:19302' },
-  ],
+]
+
+// Optional TURN relay (needed for calls between phones on mobile data). Set VITE_TURN_API_URL to the
+// credentials URL from your TURN provider (e.g. Metered: https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=KEY).
+let cachedIce = null
+let cachedAt = 0
+export const getIceConfig = async () => {
+  const url = import.meta.env.VITE_TURN_API_URL
+  if (url) {
+    if (cachedIce && Date.now() - cachedAt < 10 * 60 * 1000) return { iceServers: cachedIce, iceCandidatePoolSize: 4 }
+    try {
+      const ctl = new AbortController()
+      const t = setTimeout(() => ctl.abort(), 4000)
+      const res = await fetch(url, { signal: ctl.signal })
+      clearTimeout(t)
+      const list = await res.json()
+      if (Array.isArray(list) && list.length) {
+        cachedIce = [...STUN_SERVERS, ...list]
+        cachedAt = Date.now()
+        return { iceServers: cachedIce, iceCandidatePoolSize: 4 }
+      }
+    } catch (err) {
+      console.warn('TURN credentials unavailable, using STUN only:', err)
+    }
+  }
+  return { iceServers: STUN_SERVERS, iceCandidatePoolSize: 4 }
 }
 
 export const initiateCall = async (callerId, receiverId, type = 'video', localStream) => {
   const callRef = doc(collection(db, 'calls'))
   const callId = callRef.id
-  const peerConnection = new RTCPeerConnection(ICE_SERVERS)
+  const peerConnection = new RTCPeerConnection(await getIceConfig())
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {
@@ -85,7 +109,7 @@ export const answerCall = async (callId, localStream) => {
   if (!callSnap.exists()) throw new Error('Call not found.')
 
   const callData = callSnap.data()
-  const peerConnection = new RTCPeerConnection(ICE_SERVERS)
+  const peerConnection = new RTCPeerConnection(await getIceConfig())
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {

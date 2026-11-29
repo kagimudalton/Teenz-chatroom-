@@ -20,3 +20,8 @@ VITE_CLOUDINARY_UPLOAD_PRESET
 GitHub repo -> Actions -> "Build Android APK" -> Run workflow (it also runs on pushes that change the app).
 When it finishes (about 10 minutes), open the run and download the artifact `teenz-chat-apk`.
 Unzip it, send `app-debug.apk` to your phone, and install it (allow "install unknown apps" if asked).
+
+## Optional: calls between phones on mobile data (TURN relay)
+Add one more GitHub secret (and the same name in Vercel -> Environment Variables):
+VITE_TURN_API_URL = the credentials URL from your TURN provider
+(e.g. Metered: https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=YOUR_KEY)

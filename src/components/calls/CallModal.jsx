@@ -9,7 +9,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
     callState, callType,
     isMuted, isCameraOff, isScreenSharing,
     localVideoRef, remoteVideoRef, remoteStreamRef,
-    callDuration, formatDuration,
+    callDuration, formatDuration, error, diag,
     toggleMute, toggleCamera, toggleScreenShare, hangUp,
   } = callHook
 
@@ -37,7 +37,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
 
   const stateLabel = {
     calling: 'Calling…',
-    incoming: 'Incoming call…',
+    incoming: 'Connecting…',
     active: formatDuration ? formatDuration(callDuration) : '00:00',
     ended: 'Call ended',
   }[callState] || ''
@@ -95,6 +95,9 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
           )}
         </div>
       )}
+
+      {error && <div className="call-error">{error}</div>}
+      {diag && <div className="call-diag">{diag}</div>}
 
       <div className="call-controls">
         <div className="call-controls-row">
