@@ -63,6 +63,9 @@ jobs:
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
           VITE_TURN_API_URL: ${{ secrets.VITE_TURN_API_URL }}
+          VITE_TURN_HOST: ${{ secrets.VITE_TURN_HOST }}
+          VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
+          VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
         run: npm run build
 
       - name: Add the native Android tooling (kept out of the website's package.json)
@@ -97,6 +100,31 @@ jobs:
 
       - name: Copy the web build into the Android project
         run: npx cap sync android
+
+      - name: Sign with the fixed Teenz key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "No signing secrets: using the random debug key (Google sign-in will not work)."; exit 0; fi
+          echo "$KS_B64" | base64 -d > android/app/teenz.keystore
+          cat >> android/app/build.gradle <<EOF
+
+          android {
+              signingConfigs {
+                  teenz {
+                      storeFile file("teenz.keystore")
+                      storePassword "$KS_PASS"
+                      keyAlias "teenz"
+                      keyPassword "$KS_PASS"
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.teenz }
+                  release { signingConfig signingConfigs.teenz }
+              }
+          }
+          EOF
 
       - name: Build the APK
         working-directory: android
