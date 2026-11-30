@@ -102,6 +102,7 @@ const LoginPage = () => {
           </button>
         </form>
         <p className="auth-switch">No account? <Link to="/signup">Create one free</Link></p>
+        <p style={{ textAlign: 'center', fontSize: 11, opacity: 0.45, marginTop: 8 }}>Build {import.meta.env.VITE_BUILD_ID || 'web'}</p>
       </div>
 
       {showResetModal && (

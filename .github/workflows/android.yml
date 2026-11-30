@@ -66,6 +66,7 @@ jobs:
           VITE_TURN_HOST: ${{ secrets.VITE_TURN_HOST }}
           VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
           VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
+          VITE_BUILD_ID: app-${{ github.run_number }}
         run: npm run build
 
       - name: Add the native Android tooling (kept out of the website's package.json)

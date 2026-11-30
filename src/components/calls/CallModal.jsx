@@ -98,7 +98,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
       )}
 
       {error && <div className="call-error">{error}</div>}
-      {diag && <div className="call-diag">{diag}</div>}
+      {diag && error && <div className="call-diag">{diag}</div>}
 
       <div className="call-controls">
         <div className="call-controls-row">
