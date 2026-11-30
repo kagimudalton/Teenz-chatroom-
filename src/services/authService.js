@@ -3,7 +3,7 @@ import { doc, setDoc, getDoc, serverTimestamp, updateDoc } from 'firebase/firest
 import { auth, db, setAuthPersistence } from './firebase.js'
 import { uploadAvatar } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
-import { isNativeApp } from '../utils/platform.js'
+import { isNativeApp, getNativePlugin } from '../utils/platform.js'
 
 const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
@@ -42,14 +42,14 @@ export const signInWithGoogle = async ({ ageVerified, rememberMe = true }) => {
   if (!ageVerified) throw new Error('You must confirm you are 13 or older.')
   await setAuthPersistence(rememberMe)
   if (isNativeApp()) {
-    const plugin = window.Capacitor?.Plugins?.FirebaseAuthentication
+    const plugin = getNativePlugin('FirebaseAuthentication')
     if (!plugin) throw new Error('Google sign-in is not set up in this build of the app.')
     let res
     try {
       res = await plugin.signInWithGoogle({ skipNativeAuth: true })
     } catch (err) {
       if (/cancel/i.test(err?.message || '')) return null
-      throw new Error('Google sign-in failed: ' + (err?.message || 'unknown error'))
+      throw new Error('Google sign-in failed: ' + (err?.message || err?.code || JSON.stringify(err) || 'unknown error'))
     }
     const idToken = res?.credential?.idToken
     if (!idToken) throw new Error('Google did not return a sign-in token.')

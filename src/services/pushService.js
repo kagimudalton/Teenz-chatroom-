@@ -1,11 +1,11 @@
 import { doc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore'
 import { db, auth } from './firebase.js'
-import { isNativeApp } from '../utils/platform.js'
+import { isNativeApp, getNativePlugin } from '../utils/platform.js'
 
 const API_BASE = import.meta.env.VITE_PUSH_API_BASE || (isNativeApp() ? 'https://teenz-chatroom.vercel.app' : '')
 let currentToken = null
 
-const plugin = () => window.Capacitor?.Plugins?.PushNotifications
+const plugin = () => getNativePlugin('PushNotifications')
 
 /** Native app only: ask permission, get this phone's FCM token and save it on the user's profile. */
 export const registerPush = async (uid, onOpen) => {
