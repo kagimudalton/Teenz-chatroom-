@@ -1,4 +1,4 @@
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, updateProfile, sendPasswordResetEmail, onAuthStateChanged } from 'firebase/auth'
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithCredential, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, updateProfile, sendPasswordResetEmail, onAuthStateChanged } from 'firebase/auth'
 import { doc, setDoc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { auth, db, setAuthPersistence } from './firebase.js'
 import { uploadAvatar } from './cloudinaryService.js'
@@ -40,8 +40,24 @@ export const signInWithEmail = async ({ email, password, rememberMe = true }) =>
 
 export const signInWithGoogle = async ({ ageVerified, rememberMe = true }) => {
   if (!ageVerified) throw new Error('You must confirm you are 13 or older.')
-  if (isNativeApp()) throw new Error('Google sign-in is not available in the app yet. Please use your email and password.')
   await setAuthPersistence(rememberMe)
+  if (isNativeApp()) {
+    const plugin = window.Capacitor?.Plugins?.FirebaseAuthentication
+    if (!plugin) throw new Error('Google sign-in is not set up in this build of the app.')
+    let res
+    try {
+      res = await plugin.signInWithGoogle({ skipNativeAuth: true })
+    } catch (err) {
+      if (/cancel/i.test(err?.message || '')) return null
+      throw new Error('Google sign-in failed: ' + (err?.message || 'unknown error'))
+    }
+    const idToken = res?.credential?.idToken
+    if (!idToken) throw new Error('Google did not return a sign-in token.')
+    const { user } = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
+    await createUserDocument(user.uid, { email: user.email, displayName: user.displayName, photoURL: user.photoURL, ageVerified })
+    logEvent('login', { method: 'google_native' })
+    return user
+  }
   try {
     const { user } = await signInWithPopup(auth, googleProvider)
     await createUserDocument(user.uid, { email: user.email, displayName: user.displayName, photoURL: user.photoURL, ageVerified })

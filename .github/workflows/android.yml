@@ -70,10 +70,13 @@ jobs:
 
       - name: Add the native Android tooling (kept out of the website's package.json)
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/status-bar@7 @capacitor/splash-screen@7 @capacitor/assets
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/status-bar@7 @capacitor/splash-screen@7 @capacitor/assets @capacitor-firebase/authentication@7 --legacy-peer-deps
 
       - name: Create the Android project
         run: npx cap add android
+
+      - name: Add the Firebase config for the Android app
+        run: cp android-config/google-services.json android/app/google-services.json
 
       - name: Allow camera, microphone, contacts and notifications
         run: |

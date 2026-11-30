@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "434840694952",
+    "project_id": "teenz-chatroom",
+    "storage_bucket": "teenz-chatroom.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:434840694952:android:ffa2729e7b7b44102ed29d",
+        "android_client_info": {
+          "package_name": "com.teenz.chatroom"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "434840694952-efs0cinc34op16jf6t52jhjp6l862p2s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.teenz.chatroom",
+            "certificate_hash": "2230a45e82a42738d1638bc795b4b3d76d9ca0cd"
+          }
+        },
+        {
+          "client_id": "434840694952-1cuji6sck77atghgbqrvfhdolejaa3v4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdbFxbFIBm_iJv5mK-BfwQbxOGEhABcEA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "434840694952-1cuji6sck77atghgbqrvfhdolejaa3v4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
