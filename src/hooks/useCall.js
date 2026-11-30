@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { initiateCall, answerCall, rejectCall, endCall, getLocalStream, subscribeToIncomingCalls } from '../services/callService.js'
+import { initiateCall, answerCall, rejectCall, endCall, getLocalStream, subscribeToIncomingCalls, markCallRinging } from '../services/callService.js'
+import { startRingback, stopRingback } from '../services/ringtoneService.js'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../services/firebase.js'
 import { logCallMessage } from '../services/chatService.js'
@@ -12,6 +13,7 @@ export const useCall = () => {
   const [callType, setCallType] = useState('video')
   const [incomingCall, setIncomingCall] = useState(null)
   const [callPartner, setCallPartner] = useState(null)
+  const [remoteRinging, setRemoteRinging] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
   const [isCameraOff, setIsCameraOff] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
@@ -42,6 +44,7 @@ export const useCall = () => {
         setIncomingCall(call)
         setCallState('incoming')
         setCallType(call.type)
+        markCallRinging(call.callId) // lets the caller see "Ringing…"
       }
     })
     return () => unsubscribe()
@@ -143,6 +146,8 @@ export const useCall = () => {
       callDocUnsubRef.current = onSnapshot(doc(db, 'calls', callId), (snap) => {
         const data = snap.data()
         if (!data) return
+        if (data.ringing) setRemoteRinging(true)
+        if (data.status === 'accepted') setCallState((s) => (s === 'calling' ? 'connecting' : s))
         if (data.status === 'rejected' && !reachedActiveRef.current && !loggedOutcomeRef.current) {
           loggedOutcomeRef.current = true
           const outcome = data.reason === 'timeout' ? 'missed' : 'declined'
@@ -166,6 +171,7 @@ export const useCall = () => {
     try {
       setError(null)
       const { callId, type } = incomingCall
+      setCallState('connecting') // hides the incoming banner (and its 30s ring timer) while the call connects
       isCallerRef.current = false
       reachedActiveRef.current = false
       loggedOutcomeRef.current = true // receiver never logs; caller's side handles the log
@@ -323,6 +329,31 @@ export const useCall = () => {
 
   hangUpRef.current = hangUp
 
+  // Caller hears a soft "ringing" tone while waiting; stops when answered / ended
+  useEffect(() => {
+    if (callState === 'calling') startRingback()
+    else stopRingback()
+    if (callState === 'idle') setRemoteRinging(false)
+    return () => stopRingback()
+  }, [callState])
+
+  // Nobody picks up within 45s -> the call ends as "missed"
+  useEffect(() => {
+    if (callState !== 'calling') return
+    const t = setTimeout(() => { if (callIdRef.current) rejectCall(callIdRef.current, 'timeout').catch(() => {}) }, 45000)
+    return () => clearTimeout(t)
+  }, [callState])
+
+  // Answered but never managed to connect within 25s -> stop instead of hanging forever
+  useEffect(() => {
+    if (callState !== 'connecting') return
+    const t = setTimeout(() => {
+      setError("Couldn't connect the call. Please check both connections and try again.")
+      hangUpRef.current?.()
+    }, 25000)
+    return () => clearTimeout(t)
+  }, [callState])
+
   // Small live read-out shown in the call screen, so we can see exactly where a call is stuck
   useEffect(() => {
     if (callState === 'idle') { setDiag(''); return }
@@ -343,7 +374,7 @@ export const useCall = () => {
   }, [callState])
 
   return {
-    diag,
+    diag, remoteRinging,
     callState, callType, callPartner, incomingCall,
     isMuted, isCameraOff, isScreenSharing, error,
     localVideoRef, remoteVideoRef, remoteStreamRef,

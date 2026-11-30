@@ -9,7 +9,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
     callState, callType,
     isMuted, isCameraOff, isScreenSharing,
     localVideoRef, remoteVideoRef, remoteStreamRef,
-    callDuration, formatDuration, error, diag,
+    callDuration, formatDuration, error, diag, remoteRinging,
     toggleMute, toggleCamera, toggleScreenShare, hangUp,
   } = callHook
 
@@ -36,7 +36,8 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
   }, [callState, callType])
 
   const stateLabel = {
-    calling: 'Calling…',
+    calling: remoteRinging ? 'Ringing…' : 'Calling…',
+    connecting: 'Connecting…',
     incoming: 'Connecting…',
     active: formatDuration ? formatDuration(callDuration) : '00:00',
     ended: 'Call ended',
@@ -60,7 +61,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
               <UserAvatar user={otherUser} size={110} />
             </div>
             <div className="call-name">{nameOf(otherUser)}</div>
-            <div className={`call-state-label ${callState === 'calling' ? 'pulse' : ''}`}>
+            <div className={`call-state-label ${callState === 'calling' || callState === 'connecting' ? 'pulse' : ''}`}>
               {stateLabel}
             </div>
             {/* Hidden audio element for voice calls */}

@@ -70,7 +70,7 @@ const UserAvatar = ({ user, size = 40, showViewer = false }) => {
       )}
 
       {viewerOpen && (
-        <ProfilePhotoViewer url={hdUrl(user.photoURL)} name={nameOf(user)} subtitle={user.bio || (user.isOnline ? "Online" : "")} onClose={() => setViewerOpen(false)} />
+        <ProfilePhotoViewer url={hdUrl(user.photoURL)} name={nameOf(user)} subtitle={user.bio || ""} onClose={() => setViewerOpen(false)} />
       )}
     </>
   )

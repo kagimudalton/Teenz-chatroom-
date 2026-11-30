@@ -31,11 +31,22 @@ import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
 import { hdUrl } from '../utils/imageQuality.js'
 import { useAndroidBack } from '../hooks/useAndroidBack.js'
+import PresenceDot from '../components/ui/PresenceDot.jsx'
+import { usePresence } from '../hooks/usePresence.js'
+import { unlockAudio } from '../services/ringtoneService.js'
 
 const ChatPage = () => {
   const { userProfile, user, refreshProfile } = useAuth()
   const { nameOf } = useContacts()
   useScheduledSender()
+  usePresence()
+  useEffect(() => {
+    // phones only allow sound after the first touch, so unlock it early (needed for ringtones)
+    const unlock = () => unlockAudio()
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock) }
+  }, [])
   const { storiesByUser } = useStories()
   const storyOwnerIds = new Set(storiesByUser.map((g) => g.user?.uid))
   const { conversations, loading: convsLoading } = useConversations()
@@ -370,7 +381,7 @@ const ChatPage = () => {
                       <div className={storyOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring-none'}>
                         <UserAvatar user={data.otherUser} size={46} showViewer={true} />
                       </div>
-                      {data.otherUser?.isOnline && <span className="online-dot" />}
+                      <PresenceDot uid={data.otherUser?.uid} />
                     </>
                   )}
                 </div>

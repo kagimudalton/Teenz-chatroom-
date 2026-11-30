@@ -13,19 +13,31 @@ export const setOnlineStatus = async (userId, isOnline) => {
   }
 }
 
-// Subscribe to a user's online status
+// "Online" only counts if the phone checked in recently (so a killed app doesn't stay online forever)
+const ONLINE_FRESH_MS = 150 * 1000
+const isFreshOnline = (data) => {
+  if (!data?.isOnline) return false
+  const t = data.lastSeen?.toMillis?.() ?? (data.lastSeen ? new Date(data.lastSeen).getTime() : 0)
+  return !!t && Date.now() - t < ONLINE_FRESH_MS
+}
+
+// Subscribe to a user's online status (re-checks freshness every 30s)
 export const subscribeToUserStatus = (userId, callback) => {
-  return onSnapshot(doc(db, 'users', userId), (snap) => {
-    if (snap.exists()) {
-      const data = snap.data()
-      const isPrivate = data.showLastSeen === false
-      callback({
-        isOnline: isPrivate ? false : (data.isOnline || false),
-        lastSeen: isPrivate ? null : data.lastSeen,
-        isPrivate,
-      })
-    }
+  let latest = null
+  const emit = () => {
+    if (!latest) return
+    const isPrivate = latest.showLastSeen === false
+    callback({
+      isOnline: isPrivate ? false : isFreshOnline(latest),
+      lastSeen: isPrivate ? null : latest.lastSeen,
+      isPrivate,
+    })
+  }
+  const unsub = onSnapshot(doc(db, 'users', userId), (snap) => {
+    if (snap.exists()) { latest = snap.data(); emit() }
   })
+  const timer = setInterval(emit, 30000)
+  return () => { unsub(); clearInterval(timer) }
 }
 
 // Format last seen time

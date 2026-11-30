@@ -1,4 +1,4 @@
-import { doc, collection, setDoc, getDoc, updateDoc, addDoc, onSnapshot, serverTimestamp } from 'firebase/firestore'
+import { doc, collection, setDoc, getDoc, updateDoc, addDoc, onSnapshot, serverTimestamp, query, where } from 'firebase/firestore'
 import { db } from './firebase.js'
 
 const STUN_SERVERS = [
@@ -14,6 +14,23 @@ const STUN_SERVERS = [
 let cachedIce = null
 let cachedAt = 0
 export const getIceConfig = async () => {
+  // Option 1: fixed username/password. VITE_TURN_HOST = e.g. something.relay.metered.ca (host only, no turn: prefix)
+  const host = (import.meta.env.VITE_TURN_HOST || '').trim().replace(/^turns?:/, '').replace(/:\d+.*$/, '')
+  const user = import.meta.env.VITE_TURN_USERNAME
+  const pass = import.meta.env.VITE_TURN_CREDENTIAL
+  if (host && user && pass) {
+    return {
+      iceServers: [
+        ...STUN_SERVERS,
+        { urls: `turn:${host}:80`, username: user, credential: pass },
+        { urls: `turn:${host}:80?transport=tcp`, username: user, credential: pass },
+        { urls: `turn:${host}:443`, username: user, credential: pass },
+        { urls: `turns:${host}:443?transport=tcp`, username: user, credential: pass },
+      ],
+      iceCandidatePoolSize: 4,
+    }
+  }
+  // Option 2: a credentials URL from the provider
   const url = import.meta.env.VITE_TURN_API_URL
   if (url) {
     if (cachedIce && Date.now() - cachedAt < 10 * 60 * 1000) return { iceServers: cachedIce, iceCandidatePoolSize: 4 }
@@ -79,10 +96,21 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
     createdAt: serverTimestamp(),
   })
 
-  const unsubscribeAnswer = onSnapshot(callRef, (snap) => {
+  // Candidates can arrive before the answer; hold them until the remote description is set (otherwise they are lost)
+  const pendingCandidates = []
+  let settingAnswer = false
+  const flushCandidates = () => {
+    while (pendingCandidates.length) peerConnection.addIceCandidate(new RTCIceCandidate(pendingCandidates.shift())).catch(console.warn)
+  }
+
+  const unsubscribeAnswer = onSnapshot(callRef, async (snap) => {
     const data = snap.data()
-    if (!peerConnection.currentRemoteDescription && data?.answer) {
-      peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer))
+    if (!peerConnection.currentRemoteDescription && !settingAnswer && data?.answer) {
+      settingAnswer = true
+      try {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer))
+        flushCandidates()
+      } catch (err) { console.warn('setRemoteDescription failed:', err) }
     }
     if (data?.status === 'rejected' || data?.status === 'ended') {
       peerConnection.close()
@@ -94,7 +122,9 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
     (snapshot) => {
       snapshot.docChanges().forEach((change) => {
         if (change.type === 'added') {
-          peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data())).catch(console.warn)
+          const cand = change.doc.data()
+          if (peerConnection.remoteDescription) peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(console.warn)
+          else pendingCandidates.push(cand)
         }
       })
     }
@@ -171,13 +201,14 @@ export const endCall = async (callId, peerConnection) => {
 }
 
 export const subscribeToIncomingCalls = (userId, callback) => {
-  return onSnapshot(collection(db, 'calls'), (snapshot) => {
+  const q = query(collection(db, 'calls'), where('receiverId', '==', userId), where('status', '==', 'calling'))
+  return onSnapshot(q, (snapshot) => {
     snapshot.docChanges().forEach((change) => {
-      if (change.type === 'added' || change.type === 'modified') {
+      if (change.type === 'added') {
         const data = change.doc.data()
-        if (data.receiverId === userId && data.status === 'calling') {
-          callback({ callId: change.doc.id, ...data })
-        }
+        const created = data.createdAt?.toMillis?.()
+        if (created && Date.now() - created > 60000) return // ignore old abandoned calls
+        callback({ callId: change.doc.id, ...data })
       }
     })
   })
@@ -222,3 +253,6 @@ export const addStreamToPeerConnection = (peerConnection, stream) => {
     peerConnection.addTrack(track, stream)
   })
 }
+
+// Tell the caller "this phone is ringing"
+export const markCallRinging = (callId) => updateDoc(doc(db, 'calls', callId), { ringing: true }).catch(() => {})
