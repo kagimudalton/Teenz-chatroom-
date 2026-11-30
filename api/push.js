@@ -1,0 +1,91 @@
+// Vercel serverless function: sends a push notification to a user's phone(s) via Firebase Cloud Messaging.
+// Needs the env var FIREBASE_SERVICE_ACCOUNT (the whole service-account JSON) in Vercel.
+import admin from 'firebase-admin'
+
+if (!admin.apps.length) {
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')) })
+}
+const db = admin.firestore()
+
+const cors = (res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+}
+
+const preview = (kind, text) => {
+  if (kind === 'text') return (text || '').slice(0, 120) || 'New message'
+  const m = { image: '📷 Photo', video: '🎬 Video', audio: '🎤 Voice message', sticker: '😊 Sticker' }
+  return m[kind] || '📎 Attachment'
+}
+
+export default async function handler(req, res) {
+  cors(res)
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
+  try {
+    const idToken = (req.headers.authorization || '').replace('Bearer ', '')
+    const { uid: senderUid } = await admin.auth().verifyIdToken(idToken)
+    const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
+
+    const senderSnap = await db.doc(`users/${senderUid}`).get()
+    const sender = senderSnap.data() || {}
+    let targets = []
+    let title = sender.username || 'Teenz Chat'
+    let body = ''
+    let channel = 'messages'
+    const data = { type: b.type || 'message' }
+    let ttl = 4 * 7 * 24 * 3600 * 1000
+
+    if (b.type === 'call') {
+      const call = (await db.doc(`calls/${b.callId}`).get()).data()
+      if (!call || call.callerId !== senderUid || call.receiverId !== b.toUid) return res.status(403).json({ error: 'not your call' })
+      targets = [b.toUid]
+      body = `Incoming ${call.type === 'video' ? 'video' : 'voice'} call`
+      channel = 'calls'
+      ttl = 30000
+      Object.assign(data, { callId: b.callId, callType: call.type, fromUid: senderUid })
+    } else if (b.type === 'group') {
+      const g = (await db.doc(`groups/${b.groupId}`).get()).data()
+      if (!g || !(g.members || []).includes(senderUid)) return res.status(403).json({ error: 'not a member' })
+      targets = (g.members || []).filter((m) => m !== senderUid && !(g.mutedFor || []).includes(m))
+      title = g.name || 'Group'
+      body = `${sender.username || 'Someone'}: ${preview(b.kind, b.text)}`
+      Object.assign(data, { groupId: b.groupId })
+    } else {
+      const c = (await db.doc(`conversations/${b.conversationId}`).get()).data()
+      const p = c?.participants || []
+      if (!p.includes(senderUid) || !p.includes(b.toUid)) return res.status(403).json({ error: 'not in this chat' })
+      if ((c.mutedFor || []).includes(b.toUid)) return res.json({ sent: 0, reason: 'muted' })
+      targets = [b.toUid]
+      body = preview(b.kind, b.text)
+      Object.assign(data, { conversationId: b.conversationId, fromUid: senderUid })
+    }
+
+    let sent = 0
+    for (const uid of targets) {
+      const u = (await db.doc(`users/${uid}`).get()).data() || {}
+      const tokens = u.fcmTokens || []
+      if (!tokens.length) continue
+      // show the name the receiver saved this person as (WhatsApp-style)
+      let shownTitle = title
+      if (b.type !== 'group') {
+        const cs = await db.doc(`users/${uid}/contacts/${senderUid}`).get()
+        if (cs.exists && cs.data().customName) shownTitle = cs.data().customName
+      }
+      const r = await admin.messaging().sendEachForMulticast({
+        tokens,
+        notification: { title: shownTitle, body },
+        data,
+        android: { priority: 'high', ttl, notification: { channelId: channel, sound: 'default', tag: data.conversationId || data.groupId || data.callId } },
+      })
+      sent += r.successCount
+      const dead = tokens.filter((_, i) => !r.responses[i].success && /registration-token-not-registered|invalid-argument/.test(r.responses[i].error?.code || ''))
+      if (dead.length) await db.doc(`users/${uid}`).update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) })
+    }
+    return res.json({ sent })
+  } catch (e) {
+    console.error(e)
+    return res.status(500).json({ error: e.message })
+  }
+}

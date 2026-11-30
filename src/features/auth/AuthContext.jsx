@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
 import { subscribeToAuthChanges, getUserDocument, signOutUser, checkGoogleRedirectResult } from '../../services/authService.js'
 import { trackActiveUser } from '../../services/analyticsService.js'
 import { saveAccount } from '../../services/accountsService.js'
+import { registerPush, unregisterPush } from '../../services/pushService.js'
 
 const AuthContext = createContext(null)
 
@@ -21,6 +22,7 @@ export const AuthProvider = ({ children }) => {
         const profile = await getUserDocument(firebaseUser.uid)
         setUserProfile(profile)
         trackActiveUser(firebaseUser.uid)
+        registerPush(firebaseUser.uid)
         const providerId = firebaseUser.providerData?.[0]?.providerId
         saveAccount({
           uid: firebaseUser.uid,
@@ -45,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user])
 
-  const logout = useCallback(async () => { await signOutUser() }, [])
+  const logout = useCallback(async () => { if (user) await unregisterPush(user.uid); await signOutUser() }, [user])
 
   return (
     <AuthContext.Provider value={{ user, userProfile, loading, logout, refreshProfile, isAuthenticated: !!user }}>

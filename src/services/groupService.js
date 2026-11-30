@@ -1,3 +1,4 @@
+import { notifyPush } from './pushService.js'
 import { collection, doc, addDoc, getDoc, getDocs, updateDoc, query, where, orderBy, onSnapshot, serverTimestamp, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
@@ -64,6 +65,7 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
   })
 
   await batch.commit()
+  notifyPush({ type: 'group', groupId, kind: type, text })
   return message
 }
 

@@ -1,3 +1,4 @@
+import { notifyPush } from './pushService.js'
 import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, increment } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
@@ -118,6 +119,7 @@ const sendMessage = async (conversationId, messageData) => {
   batch.update(convRef, { lastMessage: { text: messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   await batch.commit()
   logEvent('message_sent', { type: messageData.type })
+  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.text })
   return message
 }
 

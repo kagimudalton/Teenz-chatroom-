@@ -1,3 +1,4 @@
+import { notifyPush } from './pushService.js'
 import { doc, collection, setDoc, getDoc, updateDoc, addDoc, onSnapshot, serverTimestamp, query, where } from 'firebase/firestore'
 import { db } from './firebase.js'
 
@@ -130,6 +131,7 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
     }
   )
 
+  notifyPush({ type: 'call', callId, toUid: receiverId })
   return { callId, peerConnection, cleanup: () => { unsubscribeAnswer(); unsubscribeReceiverCandidates() } }
 }
 
