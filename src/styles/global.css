@@ -3561,3 +3561,8 @@ html,body,#root{height:100%}
 @keyframes greetIn{from{opacity:0;transform:translate(-50%,-30px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @keyframes greetOut{to{opacity:0;transform:translate(-50%,-20px)}}
 @keyframes greetBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) rotate(8deg)}}
+
+.update-banner{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);z-index:9997;display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;background:rgba(18,14,50,.96);border:1px solid var(--border-accent);box-shadow:var(--shadow-float);font-size:.88rem;color:var(--text-primary)}
+.update-banner span{flex:1}
+.update-banner button{padding:8px 14px;border-radius:12px;background:var(--accent-purple);color:#fff;font-weight:600;font-size:.82rem}
+.update-banner .update-later{background:transparent;color:var(--text-secondary)}

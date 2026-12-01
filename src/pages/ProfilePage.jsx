@@ -12,6 +12,7 @@ import SecuritySettings from '../components/chat/SecuritySettings.jsx'
 import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush } from '../services/pushService.js'
+import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
 
@@ -152,6 +153,14 @@ const ProfilePage = ({ onClose }) => {
               <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
               Daily greeting (holidays, weekends, new week and month)
             </label>
+            {isNativeApp() && (
+              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+                try {
+                  const u = await checkForUpdate()
+                  if (u) { toast.success(`Build ${u.build} found. Downloading…`); startUpdate(u.url) } else toast.success(`You have the newest version (build ${CURRENT_BUILD})`)
+                } catch (e) { toast.error('Could not check for updates: ' + e.message) }
+              }}>⬆️ Check for updates (build {CURRENT_BUILD})</button>
+            )}
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
                 const r = await registerPush(user.uid)

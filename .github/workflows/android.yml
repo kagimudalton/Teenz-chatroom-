@@ -13,6 +13,9 @@ on:
       - 'package.json'
       - '.github/workflows/android.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -67,6 +70,7 @@ jobs:
           VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
           VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
           VITE_BUILD_ID: app-${{ github.run_number }}
+          VITE_BUILD_NUM: ${{ github.run_number }}
         run: npm run build
 
       - name: Add the native Android tooling (kept out of the website's package.json)
@@ -76,6 +80,11 @@ jobs:
 
       - name: Create the Android project
         run: npx cap add android
+
+      - name: Give each build a rising version number (Android needs this to accept updates)
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
 
       - name: Add the Firebase config for the Android app
         run: cp android-config/google-services.json android/app/google-services.json
@@ -144,3 +153,11 @@ jobs:
           name: Teenz-Chat-build-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/Teenz-Chat-build-${{ github.run_number }}.apk
           retention-days: 30
+
+      - name: Publish as the newest release (the in-app updater reads this)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Teenz-Chat.apk
+          gh release delete latest --cleanup-tag --yes --repo "${{ github.repository }}" || true
+          gh release create latest Teenz-Chat.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Teenz Chat build ${{ github.run_number }}" --notes "build=${{ github.run_number }}"

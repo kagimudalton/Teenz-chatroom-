@@ -29,6 +29,7 @@ import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
 import DailyGreeting from '../components/ui/DailyGreeting.jsx'
+import UpdateBanner from '../components/ui/UpdateBanner.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
 import { hdUrl } from '../utils/imageQuality.js'
 import { useAndroidBack } from '../hooks/useAndroidBack.js'
@@ -278,6 +279,7 @@ const ChatPage = () => {
       )}
 
       <DailyGreeting />
+      <UpdateBanner />
       {activeHoliday && showHolidayEffects && (
         <HolidayOverlay particle={activeHoliday.particle} />
       )}
