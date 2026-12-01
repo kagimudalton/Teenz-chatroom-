@@ -3566,3 +3566,30 @@ html,body,#root{height:100%}
 .update-banner span{flex:1}
 .update-banner button{padding:8px 14px;border-radius:12px;background:var(--accent-purple);color:#fff;font-weight:600;font-size:.82rem}
 .update-banner .update-later{background:transparent;color:var(--text-secondary)}
+
+/* ===== Media preview before sending ===== */
+.media-preview{position:fixed;inset:0;z-index:9996;display:flex;flex-direction:column;background:rgba(4,4,16,.97)}
+.media-preview-top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 10px;color:var(--text-secondary);font-size:.85rem}
+.media-preview-x{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);color:#fff}
+.media-preview-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+.media-preview-stage img,.media-preview-stage video{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;transition:transform .25s ease}
+.media-preview-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}
+.media-preview-tools button,.media-preview-tools select{padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.08);color:var(--text-primary);font-size:.85rem;border:1px solid var(--border)}
+.media-preview-once{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--text-primary)}
+.media-preview-tools .media-preview-send{margin-left:auto;background:linear-gradient(135deg,#6C4DFF,#00E5FF);border:none;font-weight:700;color:#fff}
+.media-preview-send:disabled{opacity:.6}
+
+/* ===== Father Christmas flight ===== */
+.santa-overlay{position:fixed;inset:0;z-index:9990;pointer-events:none;overflow:hidden}
+.santa-sleigh{position:absolute;left:-30%;top:6%;font-size:2rem;white-space:nowrap;animation:santaFly 14s linear 2 both;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.santa-sleigh span{display:inline-block}
+.santa-man{margin-left:-1.6rem;margin-bottom:.9rem;font-size:1.4rem}
+.santa-trail{opacity:.8;animation:santaTwinkle .6s ease infinite alternate}
+.santa-deer{animation:santaBob .5s ease-in-out infinite alternate}
+.santa-gift{position:absolute;top:var(--t0);font-size:1.5rem;opacity:0;animation:santaGift 14s ease-in 2 both}
+.santa-houses{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);display:flex;justify-content:space-around;font-size:2rem;opacity:.9;animation:santaHouses 28.8s linear both}
+@keyframes santaFly{0%{left:-30%;top:6%}100%{left:110%;top:62%}}
+@keyframes santaGift{0%{opacity:0;top:var(--t0);transform:rotate(0)}1%{opacity:1}22%{opacity:1;top:88%;transform:rotate(360deg)}25%{opacity:0;top:88%}100%{opacity:0;top:88%}}
+@keyframes santaBob{from{transform:translateY(-3px)}to{transform:translateY(3px)}}
+@keyframes santaTwinkle{from{opacity:.3;transform:scale(.8)}to{opacity:1;transform:scale(1.2)}}
+@keyframes santaHouses{0%{opacity:0;transform:translateY(40px)}6%{opacity:.9;transform:translateY(0)}94%{opacity:.9}100%{opacity:0}}

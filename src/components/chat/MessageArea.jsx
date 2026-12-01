@@ -1,4 +1,5 @@
 import QuickReplies from "./QuickReplies.jsx"
+import MediaPreview from "./MediaPreview.jsx"
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useMessages } from '../../hooks/useMessages.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -54,6 +55,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
   const [showSchedule, setShowSchedule] = useState(false)
   const viewOnceNextRef = useRef(false)
+  const [pendingMedia, setPendingMedia] = useState(null)
   const [contextMenu, setContextMenu] = useState(null)
   const [otherTyping, setOtherTyping] = useState(false)
   const imageInputRef = useRef(null)
@@ -627,6 +629,15 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button onClick={handleToggleBlock}>Unblock</button>
         </div>
       ) : (
+      {pendingMedia && (
+        <MediaPreview
+          file={pendingMedia.file}
+          type={pendingMedia.type}
+          viewOnce={pendingMedia.viewOnce}
+          onCancel={() => { viewOnceNextRef.current = false; setPendingMedia(null) }}
+          onSend={(f, vo) => { viewOnceNextRef.current = vo; const t = pendingMedia.type; setPendingMedia(null); handleMediaUpload(f, t) }}
+        />
+      )}
       <form className="msg-input-bar" onSubmit={handleSendText}>
         <div className="media-menu-wrap">
           <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
@@ -641,8 +652,8 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
             </div>
           )}
         </div>
-        <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && handleMediaUpload(e.target.files[0], 'image')} />
-        <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && handleMediaUpload(e.target.files[0], 'video')} />
+        <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'image', viewOnce: viewOnceNextRef.current }) }} />
+        <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'video', viewOnce: viewOnceNextRef.current }) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowMediaMenu(false); setShowStickers(false) }}>😊</button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}

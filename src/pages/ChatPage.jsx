@@ -30,6 +30,7 @@ import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from 
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
 import DailyGreeting from '../components/ui/DailyGreeting.jsx'
 import UpdateBanner from '../components/ui/UpdateBanner.jsx'
+import SantaAnimation from '../components/ui/SantaAnimation.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
 import { hdUrl } from '../utils/imageQuality.js'
 import { useAndroidBack } from '../hooks/useAndroidBack.js'
@@ -280,6 +281,7 @@ const ChatPage = () => {
 
       <DailyGreeting />
       <UpdateBanner />
+      <SantaAnimation />
       {activeHoliday && showHolidayEffects && (
         <HolidayOverlay particle={activeHoliday.particle} />
       )}

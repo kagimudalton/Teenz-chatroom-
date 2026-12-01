@@ -12,6 +12,7 @@ import SecuritySettings from '../components/chat/SecuritySettings.jsx'
 import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush } from '../services/pushService.js'
+import AnnounceBox from '../components/chat/AnnounceBox.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
@@ -145,10 +146,13 @@ const ProfilePage = ({ onClose }) => {
           {/* Security */}
           <SecuritySettings />
 
+          <AnnounceBox />
+
           {/* App */}
           <div className="security-settings">
             <h3>App</h3>
             <InstallAppButton variant="settings" />
+            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas animation</button>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: '.9rem' }}>
               <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
               Daily greeting (holidays, weekends, new week and month)

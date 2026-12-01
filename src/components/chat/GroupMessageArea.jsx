@@ -15,6 +15,8 @@ import FormattingToolbar from './FormattingToolbar.jsx'
 import FormattedText from './FormattedText.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
+import QuickReplies from './QuickReplies.jsx'
+import MediaPreview from './MediaPreview.jsx'
 import toast from 'react-hot-toast'
 
 const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPinSet, onToggleLock }) => {
@@ -38,6 +40,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const messagesContainerRef = useRef(null)
   const { wallpaper } = useWallpaper(group.id)
   useEffect(() => { applyWallpaper(messagesContainerRef.current?.closest('.message-area'), wallpaper) }, [wallpaper])
+  const [pendingMedia, setPendingMedia] = useState(null)
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
   const textareaRef = useRef(null)
@@ -289,6 +292,15 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
         <FormattingToolbar onFormat={handleFormat} />
       )}
 
+      {pendingMedia && (
+        <MediaPreview
+          file={pendingMedia.file}
+          type={pendingMedia.type}
+          allowViewOnce={false}
+          onCancel={() => setPendingMedia(null)}
+          onSend={(f) => { const t = pendingMedia.type; setPendingMedia(null); handleMedia(f, t) }}
+        />
+      )}
       <form className="msg-input-bar" onSubmit={handleSend}>
         <div className="media-menu-wrap">
           <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
@@ -300,12 +312,13 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
             </div>
           )}
         </div>
-        <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && handleMedia(e.target.files[0], 'image')} />
-        <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && handleMedia(e.target.files[0], 'video')} />
+        <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'image' }) }} />
+        <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'video' }) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowStickers(false) }}>😊</button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
+        <QuickReplies onPick={(t) => setText(prev => (prev ? prev + ' ' : '') + t)} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowEmoji(false) }}>🎨</button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
