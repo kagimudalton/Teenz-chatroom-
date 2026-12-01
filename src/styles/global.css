@@ -3539,3 +3539,9 @@ img[referrerpolicy="no-referrer"] {
 /* ─── CALL ERROR / DIAGNOSTICS ─── */
 .call-error{position:absolute;left:16px;right:16px;bottom:150px;z-index:6;padding:10px 14px;border-radius:12px;background:rgba(255,107,107,.18);border:1px solid rgba(255,107,107,.5);color:#ffd0d0;font-size:.84rem;text-align:center}
 .call-diag{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:6;font:11px/1.4 monospace;color:rgba(255,255,255,.55);text-align:center;pointer-events:none}
+
+/* ===== Phone screen fit: use the real visible height, never the taller "100vh" ===== */
+html,body,#root{height:100%}
+.chat-page{height:100% !important;height:100dvh !important;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+.loading-screen{height:100dvh}
+.auth-page{min-height:100dvh}

@@ -14,7 +14,8 @@
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#000010"
+      "backgroundColor": "#0F0C29",
+      "overlaysWebView": false
     },
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
