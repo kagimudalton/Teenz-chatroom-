@@ -11,6 +11,8 @@ import AccountSwitcher from '../components/chat/AccountSwitcher.jsx'
 import SecuritySettings from '../components/chat/SecuritySettings.jsx'
 import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
+import { registerPush } from '../services/pushService.js'
+import { isNativeApp } from '../utils/platform.js'
 
 const ProfilePage = ({ onClose }) => {
   const { user, userProfile, refreshProfile, logout } = useAuth()
@@ -145,6 +147,12 @@ const ProfilePage = ({ onClose }) => {
           <div className="security-settings">
             <h3>App</h3>
             <InstallAppButton variant="settings" />
+            {isNativeApp() && (
+              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+                const r = await registerPush(user.uid)
+                if (r === 'ok') toast.success('Notifications are on for this phone') ; else toast.error(r, { duration: 9000 })
+              }}>🔔 Turn on notifications</button>
+            )}
           </div>
 
           {/* Sign out */}

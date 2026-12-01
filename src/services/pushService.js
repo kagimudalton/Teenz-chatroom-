@@ -9,24 +9,37 @@ const plugin = () => getNativePlugin('PushNotifications')
 
 /** Native app only: ask permission, get this phone's FCM token and save it on the user's profile. */
 export const registerPush = async (uid, onOpen) => {
+  if (!isNativeApp()) return 'Notifications from the app only work in the installed phone app.'
   const p = plugin()
-  if (!isNativeApp() || !p) return
+  if (!p) return 'Push piece is missing from this build of the app.'
+  let step = 'start'
   try {
+    step = 'permission check'
     let perm = await p.checkPermissions()
-    if (perm.receive !== 'granted') perm = await p.requestPermissions()
-    if (perm.receive !== 'granted') return
+    if (perm.receive !== 'granted') { step = 'permission request'; perm = await p.requestPermissions() }
+    if (perm.receive !== 'granted') return 'Notifications are blocked. Turn them on in Android Settings > Apps > Teenz Chat > Notifications.'
+    step = 'channels'
     await p.createChannel({ id: 'messages', name: 'Messages', importance: 4, sound: 'default', vibration: true })
     await p.createChannel({ id: 'calls', name: 'Calls', importance: 5, sound: 'default', vibration: true, visibility: 1 })
+    step = 'listeners'
     await p.removeAllListeners()
-    await p.addListener('registration', async (t) => {
-      currentToken = t.value
-      await setDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(t.value) }, { merge: true })
+    const done = new Promise((resolve) => {
+      p.addListener('registration', async (t) => {
+        currentToken = t.value
+        try {
+          await setDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(t.value) }, { merge: true })
+          resolve('ok')
+        } catch (e) { resolve('Could not save the phone address: ' + (e.code || e.message)) }
+      })
+      p.addListener('registrationError', (e) => resolve('Google refused to register this phone: ' + (e?.error || JSON.stringify(e))))
+      setTimeout(() => resolve('Timed out waiting for Google to give this phone an address.'), 20000)
     })
-    await p.addListener('registrationError', (e) => console.warn('Push registration failed', e))
     await p.addListener('pushNotificationActionPerformed', (a) => onOpen?.(a?.notification?.data || {}))
+    step = 'register'
     await p.register()
+    return await done
   } catch (e) {
-    console.warn('Push setup failed', e)
+    return `Failed at "${step}": ${e?.message || e?.code || JSON.stringify(e)}`
   }
 }
 
