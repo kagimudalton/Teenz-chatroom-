@@ -3545,3 +3545,19 @@ html,body,#root{height:100%}
 .chat-page{height:100% !important;height:100dvh !important;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 .loading-screen{height:100dvh}
 .auth-page{min-height:100dvh}
+
+/* ===== Quick replies + daily greeting ===== */
+.quick-replies-pop{position:absolute;bottom:52px;left:0;width:260px;max-height:320px;overflow:auto;background:rgba(14,12,40,.97);border:1px solid var(--border-accent);border-radius:16px;padding:10px;box-shadow:var(--shadow-float);z-index:40}
+.quick-replies-title{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:2px 4px 8px}
+.quick-reply-row{display:flex;align-items:center;gap:4px;margin-bottom:4px}
+.quick-reply-text{flex:1;text-align:left;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:.88rem;color:var(--text-primary)}
+.quick-reply-text:hover{background:rgba(108,77,255,.25)}
+.quick-reply-del{width:28px;height:28px;border-radius:50%;color:var(--text-muted);font-size:.75rem}
+.quick-reply-add{display:flex;gap:6px;margin-top:8px}
+.quick-reply-add input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--border);font-size:.85rem}
+.quick-reply-add button{padding:0 12px;border-radius:12px;background:var(--accent-purple);color:#fff;font-weight:600;font-size:.82rem}
+.daily-greeting{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:9998;display:flex;align-items:center;gap:10px;max-width:92vw;padding:12px 18px;border-radius:9999px;background:rgba(18,14,50,.94);border:1px solid var(--border-accent);box-shadow:0 12px 40px rgba(0,0,0,.55),var(--shadow-glow);color:var(--text-primary);font-size:.92rem;font-weight:600;animation:greetIn .6s cubic-bezier(.2,1.2,.3,1) both,greetOut .5s ease 8.4s forwards}
+.daily-greeting-emoji{font-size:1.4rem;animation:greetBounce 1.2s ease infinite}
+@keyframes greetIn{from{opacity:0;transform:translate(-50%,-30px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes greetOut{to{opacity:0;transform:translate(-50%,-20px)}}
+@keyframes greetBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) rotate(8deg)}}

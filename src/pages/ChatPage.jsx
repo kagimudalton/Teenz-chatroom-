@@ -28,6 +28,7 @@ import { useStories } from '../hooks/useStories.js'
 import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
+import DailyGreeting from '../components/ui/DailyGreeting.jsx'
 import { useContacts } from '../features/contacts/ContactsContext.jsx'
 import { hdUrl } from '../utils/imageQuality.js'
 import { useAndroidBack } from '../hooks/useAndroidBack.js'
@@ -276,6 +277,7 @@ const ChatPage = () => {
         <ProfilePhotoViewer url={hdUrl(fullscreenAvatar.url)} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
       )}
 
+      <DailyGreeting />
       {activeHoliday && showHolidayEffects && (
         <HolidayOverlay particle={activeHoliday.particle} />
       )}

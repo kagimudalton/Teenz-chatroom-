@@ -1,3 +1,4 @@
+import QuickReplies from "./QuickReplies.jsx"
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useMessages } from '../../hooks/useMessages.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -646,6 +647,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowMediaMenu(false); setShowStickers(false) }}>😊</button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
+        <QuickReplies onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}>🎨</button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}

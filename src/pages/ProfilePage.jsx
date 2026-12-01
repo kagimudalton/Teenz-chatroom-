@@ -13,6 +13,7 @@ import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush } from '../services/pushService.js'
 import { isNativeApp } from '../utils/platform.js'
+import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
 
 const ProfilePage = ({ onClose }) => {
   const { user, userProfile, refreshProfile, logout } = useAuth()
@@ -147,6 +148,10 @@ const ProfilePage = ({ onClose }) => {
           <div className="security-settings">
             <h3>App</h3>
             <InstallAppButton variant="settings" />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: '.9rem' }}>
+              <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
+              Daily greeting (holidays, weekends, new week and month)
+            </label>
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
                 const r = await registerPush(user.uid)

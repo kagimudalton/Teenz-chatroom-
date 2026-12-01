@@ -35,3 +35,27 @@ export const isHolidayThemeEnabled = () => {
 export const setHolidayThemeEnabled = (enabled) => {
   localStorage.setItem(STORAGE_KEY, String(enabled))
 }
+
+// ---- Daily greeting (shown + spoken once per day) ----
+const GREET_KEY = 'teenz_greeting_enabled'
+const SEEN_KEY = 'teenz_greeting_seen'
+export const isGreetingEnabled = () => { try { return localStorage.getItem(GREET_KEY) !== 'false' } catch { return true } }
+export const setGreetingEnabled = (v) => { try { localStorage.setItem(GREET_KEY, String(v)) } catch { /* ignore */ } }
+
+export const getGreeting = () => {
+  const now = new Date()
+  const today = now.toDateString()
+  try { if (localStorage.getItem(SEEN_KEY) === today) return null } catch { /* ignore */ }
+  const m = now.getMonth() + 1, d = now.getDate(), dow = now.getDay()
+  let g = null
+  if (m === 12 && d >= 24 && d <= 26) g = { emoji: '🎄', text: 'Ho ho ho! Merry Christmas from Teenz Chat!', speech: 'Ho, ho, ho! Merry Christmas!' }
+  else if ((m === 12 && d === 31) || (m === 1 && d === 1)) g = { emoji: '🎉', text: 'Happy New Year! Let’s make it a big one.', speech: 'Happy New Year!' }
+  else if (m === 10 && d === 9) g = { emoji: '🇺🇬', text: 'Happy Independence Day!', speech: 'Happy Independence Day!' }
+  else if (m === 5 && d === 1) g = { emoji: '🛠️', text: 'Happy Labour Day!', speech: 'Happy Labour Day!' }
+  else if (m === 2 && d === 14) g = { emoji: '💖', text: 'Happy Valentine’s Day!', speech: 'Happy Valentine’s Day!' }
+  else if (d === 1) g = { emoji: '🗓️', text: 'Fresh new month — welcome in!', speech: 'Fresh new month! Welcome in!' }
+  else if (dow === 1) g = { emoji: '🚀', text: 'Fresh new week. Let’s go!', speech: 'Fresh new week! Let’s go!' }
+  else if (dow === 5 || dow === 6 || dow === 0) g = { emoji: '🎈', text: 'Welcome to the weekend!', speech: 'Welcome to the weekend!' }
+  if (g) { try { localStorage.setItem(SEEN_KEY, today) } catch { /* ignore */ } }
+  return g
+}
