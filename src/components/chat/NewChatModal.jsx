@@ -4,6 +4,8 @@ import { lookupUserByUsername, saveContact, renameContact, removeContact, getUse
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
+import ImportContacts from './ImportContacts.jsx'
+import { lookupByEmail } from '../../services/findService.js'
 import toast from 'react-hot-toast'
 
 // Private contacts: you can only chat with people you saved, and you find people by their EXACT username.
@@ -60,10 +62,10 @@ const NewChatModal = ({ onClose, onStartConversation }) => {
   const handleLookup = async (e) => {
     e?.preventDefault()
     setFound(null); setNotFound(false)
-    if (username.trim().length < 3) { toast.error('Type the full username'); return }
+    if (username.trim().length < 3) { toast.error('Type the full username or email'); return }
     setLooking(true)
     try {
-      const result = await lookupUserByUsername(username, user.uid)
+      const result = username.includes('@') ? await lookupByEmail(username, user.uid) : await lookupUserByUsername(username, user.uid)
       if (result) { setFound(result); setCustomName(result.username || '') } else setNotFound(true)
     } catch {
       toast.error('Lookup failed. Check your connection.')
@@ -107,14 +109,17 @@ const NewChatModal = ({ onClose, onStartConversation }) => {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{tab === 'contacts' ? 'Contacts' : 'Add contact'}</h2>
+          <h2>{tab === 'contacts' ? 'Contacts' : tab === 'import' ? 'Import contacts' : 'Add contact'}</h2>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
 
         <div className="contacts-tabs">
           <button className={tab === 'contacts' ? 'active' : ''} onClick={() => setTab('contacts')}>My contacts ({Object.keys(contacts).length})</button>
           <button className={tab === 'add' ? 'active' : ''} onClick={() => setTab('add')}>＋ Add new</button>
+          <button className={tab === 'import' ? 'active' : ''} onClick={() => setTab('import')}>📇 Import</button>
         </div>
+
+        {tab === 'import' && <ImportContacts onDone={() => setTab('contacts')} />}
 
         {tab === 'contacts' && (
           <>
@@ -160,7 +165,7 @@ const NewChatModal = ({ onClose, onStartConversation }) => {
           <div className="contact-add">
             <p className="contact-hint">Type your friend’s <b>exact username</b>. For privacy, people can’t be browsed or searched.</p>
             <form onSubmit={handleLookup} style={{ display: 'flex', gap: 8 }}>
-              <input className="search-input" style={{ margin: 0, flex: 1 }} type="text" value={username} onChange={(e) => { setUsername(e.target.value); setNotFound(false) }} placeholder="Exact username" autoFocus autoCapitalize="none" />
+              <input className="search-input" style={{ margin: 0, flex: 1 }} type="text" value={username} onChange={(e) => { setUsername(e.target.value); setNotFound(false) }} placeholder="Exact username or email" autoFocus autoCapitalize="none" />
               <button type="submit" className="contact-mini-btn primary" disabled={looking}>{looking ? '…' : 'Find'}</button>
             </form>
             {notFound && <div className="search-empty">No user with that exact username.</div>}

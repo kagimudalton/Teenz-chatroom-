@@ -3593,3 +3593,6 @@ html,body,#root{height:100%}
 @keyframes santaBob{from{transform:translateY(-3px)}to{transform:translateY(3px)}}
 @keyframes santaTwinkle{from{opacity:.3;transform:scale(.8)}to{opacity:1;transform:scale(1.2)}}
 @keyframes santaHouses{0%{opacity:0;transform:translateY(40px)}6%{opacity:.9;transform:translateY(0)}94%{opacity:.9}100%{opacity:0}}
+
+.quick-replies-backdrop{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.quick-replies-backdrop .quick-replies-pop{position:relative;bottom:auto;left:auto;width:100%;max-width:480px;max-height:70dvh;border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { subscribeToContacts, registerUsername } from '../../services/contactsService.js'
+import { registerEmailIndex } from '../../services/findService.js'
 
 const ContactsContext = createContext({
   contacts: {}, contactIds: new Set(), ready: false,
@@ -21,6 +22,11 @@ export const ContactsProvider = ({ children }) => {
   useEffect(() => {
     if (user && userProfile?.username) registerUsername(user.uid, userProfile.username).catch(() => {})
   }, [user, userProfile?.username])
+
+  // Findable by email unless the person switched it off (also back-fills existing accounts)
+  useEffect(() => {
+    if (user?.email && userProfile && userProfile.findByEmail !== false) registerEmailIndex(user.uid, user.email).catch(() => {})
+  }, [user, userProfile])
 
   const contactIds = useMemo(() => new Set(Object.keys(contacts)), [contacts])
   const isContact = useCallback((uid) => !!contacts[uid], [contacts])

@@ -41,6 +41,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const { wallpaper } = useWallpaper(group.id)
   useEffect(() => { applyWallpaper(messagesContainerRef.current?.closest('.message-area'), wallpaper) }, [wallpaper])
   const [pendingMedia, setPendingMedia] = useState(null)
+  const [showQuick, setShowQuick] = useState(false)
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
   const textareaRef = useRef(null)
@@ -292,6 +293,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
         <FormattingToolbar onFormat={handleFormat} />
       )}
 
+      <QuickReplies open={showQuick} onClose={() => setShowQuick(false)} onPick={(t) => setText(prev => (prev ? prev + ' ' : '') + t)} />
       {pendingMedia && (
         <MediaPreview
           file={pendingMedia.file}
@@ -308,6 +310,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
             <div className="media-menu" onClick={e => e.stopPropagation()}>
               <button type="button" onClick={() => { imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
               <button type="button" onClick={() => { videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
+              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}>⚡ Quick replies</button>
               <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
             </div>
           )}
@@ -318,7 +321,6 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowStickers(false) }}>😊</button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
-        <QuickReplies onPick={(t) => setText(prev => (prev ? prev + ' ' : '') + t)} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowEmoji(false) }}>🎨</button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}

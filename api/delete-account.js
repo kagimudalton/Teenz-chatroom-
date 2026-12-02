@@ -1,0 +1,89 @@
+// Vercel serverless function: permanently deletes the signed-in user's account and removes them from everyone else's app.
+import admin from 'firebase-admin'
+
+if (!admin.apps.length) {
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')) })
+}
+const db = admin.firestore()
+const FV = admin.firestore.FieldValue
+
+const cors = (res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+}
+
+const step = async (name, fn, log) => { try { await fn() } catch (e) { log.push(`${name}: ${e.message}`) } }
+
+export default async function handler(req, res) {
+  cors(res)
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
+  try {
+    const idToken = (req.headers.authorization || '').replace('Bearer ', '')
+    const decoded = await admin.auth().verifyIdToken(idToken)
+    const uid = decoded.uid
+    // must have signed in again within the last 5 minutes
+    if (Date.now() / 1000 - decoded.auth_time > 300) return res.status(401).json({ error: 'Please confirm your password again and retry.' })
+
+    const userRef = db.doc(`users/${uid}`)
+    const user = (await userRef.get()).data() || {}
+    const log = []
+
+    // 1. Every chat with this person disappears for the other side too (messages included)
+    await step('conversations', async () => {
+      const snap = await db.collection('conversations').where('participants', 'array-contains', uid).get()
+      for (const d of snap.docs) await db.recursiveDelete(d.ref)
+    }, log)
+
+    // 2. Groups: leave every group; groups with nobody left are deleted
+    await step('groups', async () => {
+      const snap = await db.collection('groups').where('members', 'array-contains', uid).get()
+      for (const d of snap.docs) {
+        const members = (d.data().members || []).filter((m) => m !== uid)
+        if (!members.length) { await db.recursiveDelete(d.ref); continue }
+        const admins = (d.data().admins || []).filter((m) => m !== uid)
+        await d.ref.update({ members: FV.arrayRemove(uid), admins: admins.length ? FV.arrayRemove(uid) : [members[0]] })
+      }
+    }, log)
+
+    // 3. Statuses/stories
+    await step('stories', async () => {
+      const snap = await db.collection('stories').where('ownerId', '==', uid).get()
+      for (const d of snap.docs) await db.recursiveDelete(d.ref)
+    }, log)
+
+    // 4. Calls
+    await step('calls', async () => {
+      for (const field of ['callerId', 'receiverId']) {
+        const snap = await db.collection('calls').where(field, '==', uid).get()
+        for (const d of snap.docs) await db.recursiveDelete(d.ref)
+      }
+    }, log)
+
+    // 5. Other people's saved-contact entries for me (needs a one-time index; harmless if missing)
+    await step('contacts', async () => {
+      const snap = await db.collectionGroup('contacts').where('uid', '==', uid).get()
+      await Promise.all(snap.docs.map((d) => d.ref.delete()))
+    }, log)
+
+    // 6. Findable names / codes
+    await step('username', async () => { if (user.username) await db.doc(`usernames/${String(user.username).trim().toLowerCase()}`).delete() }, log)
+    await step('email index', async () => {
+      if (decoded.email) {
+        const { createHash } = await import('node:crypto')
+        await db.doc(`emailIndex/${createHash('sha256').update('e:' + decoded.email.trim().toLowerCase()).digest('hex')}`).delete()
+      }
+    }, log)
+    await step('phone index', async () => { if (user.phoneHash) await db.doc(`phoneIndex/${user.phoneHash}`).delete() }, log)
+
+    // 7. The profile itself (+ saved contacts, scheduled messages) and the login
+    await step('profile', async () => { await db.recursiveDelete(userRef) }, log)
+    await admin.auth().deleteUser(uid)
+
+    return res.json({ deleted: true, notes: log })
+  } catch (e) {
+    console.error(e)
+    return res.status(500).json({ error: e.message })
+  }
+}

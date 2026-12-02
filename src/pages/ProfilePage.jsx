@@ -13,6 +13,8 @@ import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush } from '../services/pushService.js'
 import AnnounceBox from '../components/chat/AnnounceBox.jsx'
+import FindMeSettings from '../components/chat/FindMeSettings.jsx'
+import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
@@ -146,6 +148,8 @@ const ProfilePage = ({ onClose }) => {
           {/* Security */}
           <SecuritySettings />
 
+          <FindMeSettings />
+
           <AnnounceBox />
 
           {/* App */}
@@ -172,6 +176,8 @@ const ProfilePage = ({ onClose }) => {
               }}>🔔 Turn on notifications</button>
             )}
           </div>
+
+          <DeleteAccount />
 
           {/* Sign out */}
           <div className="security-settings">

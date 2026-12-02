@@ -1,0 +1,25 @@
+{
+  "name": "teenz-chat-desktop",
+  "productName": "Teenz Chat",
+  "version": "1.0.0",
+  "description": "Teenz Chat for Windows",
+  "author": "Teenz",
+  "main": "main.cjs",
+  "private": true,
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.teenz.chatroom.desktop",
+    "productName": "Teenz Chat",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.cjs", "preload.cjs", "app/**/*"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Teenz Chat" },
+    "publish": [{ "provider": "github", "owner": "kagimudalton", "repo": "Teenz-chatroom-", "releaseType": "release" }]
+  }
+}

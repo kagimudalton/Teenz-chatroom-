@@ -56,6 +56,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [showSchedule, setShowSchedule] = useState(false)
   const viewOnceNextRef = useRef(false)
   const [pendingMedia, setPendingMedia] = useState(null)
+  const [showQuick, setShowQuick] = useState(false)
   const [contextMenu, setContextMenu] = useState(null)
   const [otherTyping, setOtherTyping] = useState(false)
   const imageInputRef = useRef(null)
@@ -623,12 +624,6 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         </div>
       )}
 
-      {isBlocked ? (
-        <div className="blocked-banner">
-          <p>🚫 You've blocked {nameOf(otherUser)}. Unblock them to send messages.</p>
-          <button onClick={handleToggleBlock}>Unblock</button>
-        </div>
-      ) : (
       {pendingMedia && (
         <MediaPreview
           file={pendingMedia.file}
@@ -638,6 +633,15 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           onSend={(f, vo) => { viewOnceNextRef.current = vo; const t = pendingMedia.type; setPendingMedia(null); handleMediaUpload(f, t) }}
         />
       )}
+
+      <QuickReplies open={showQuick} onClose={() => setShowQuick(false)} onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
+
+      {isBlocked ? (
+        <div className="blocked-banner">
+          <p>🚫 You've blocked {nameOf(otherUser)}. Unblock them to send messages.</p>
+          <button onClick={handleToggleBlock}>Unblock</button>
+        </div>
+      ) : (
       <form className="msg-input-bar" onSubmit={handleSendText}>
         <div className="media-menu-wrap">
           <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
@@ -646,6 +650,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
               <button type="button" onClick={() => { viewOnceNextRef.current = false; imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
               <button type="button" onClick={() => { viewOnceNextRef.current = false; videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
               <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
+              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}>⚡ Quick replies</button>
               <button type="button" onClick={() => { viewOnceNextRef.current = true; imageInputRef.current?.click(); setShowMediaMenu(false) }}>① Photo · view once</button>
               <button type="button" onClick={() => { viewOnceNextRef.current = true; videoInputRef.current?.click(); setShowMediaMenu(false) }}>① Video · view once</button>
               <button type="button" onClick={() => { setShowSchedule(true); setShowMediaMenu(false) }}>🕒 Schedule message</button>
@@ -658,7 +663,6 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowMediaMenu(false); setShowStickers(false) }}>😊</button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
-        <QuickReplies onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}>🎨</button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
