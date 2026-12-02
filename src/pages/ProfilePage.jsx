@@ -11,7 +11,7 @@ import AccountSwitcher from '../components/chat/AccountSwitcher.jsx'
 import SecuritySettings from '../components/chat/SecuritySettings.jsx'
 import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
-import { registerPush } from '../services/pushService.js'
+import { registerPush, sendTestPush } from '../services/pushService.js'
 import AnnounceBox from '../components/chat/AnnounceBox.jsx'
 import FindMeSettings from '../components/chat/FindMeSettings.jsx'
 import DeleteAccount from '../components/chat/DeleteAccount.jsx'
@@ -175,6 +175,14 @@ const ProfilePage = ({ onClose }) => {
                 if (r === 'ok') toast.success('Notifications are on for this phone') ; else toast.error(r, { duration: 9000 })
               }}>🔔 Turn on notifications</button>
             )}
+            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+              try {
+                const r = await sendTestPush()
+                if (r.problem) toast.error(r.problem, { duration: 10000 })
+                else if (r.errors?.length) toast.error(`Sent ${r.sent}/${r.phones}. Google said: ${r.errors[0]}`, { duration: 12000 })
+                else toast.success(`Test sent to ${r.sent} phone(s). Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
+              } catch (e) { toast.error('Test failed: ' + e.message, { duration: 12000 }) }
+            }}>🧪 Send me a test notification</button>
           </div>
 
           <DeleteAccount />

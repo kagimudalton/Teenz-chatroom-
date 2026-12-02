@@ -24,6 +24,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   try {
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT) return res.status(500).json({ error: 'FIREBASE_SERVICE_ACCOUNT is not set in Vercel (Settings > Environment Variables), or Vercel was not redeployed after adding it.' })
     const idToken = (req.headers.authorization || '').replace('Bearer ', '')
     const { uid: senderUid } = await admin.auth().verifyIdToken(idToken)
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
@@ -37,6 +38,15 @@ export default async function handler(req, res) {
     const data = { type: b.type || 'message' }
     let ttl = 4 * 7 * 24 * 3600 * 1000
 
+    if (b.type === 'test') {
+      const tokens = ((await db.doc(`users/${senderUid}`).get()).data() || {}).fcmTokens || []
+      if (!tokens.length) return res.json({ sent: 0, problem: 'This account has no phone registered yet (no fcmTokens). Tap "Turn on notifications" in the phone app first.' })
+      const r = await admin.messaging().sendEachForMulticast({
+        tokens, notification: { title: 'Teenz Chat', body: 'Test notification ✅ it works' }, data: { type: 'test' },
+        android: { priority: 'high', notification: { channelId: 'messages', sound: 'default' } },
+      })
+      return res.json({ sent: r.successCount, phones: tokens.length, errors: r.responses.filter((x) => !x.success).map((x) => x.error?.code + ': ' + x.error?.message) })
+    }
     if (b.type === 'call') {
       const call = (await db.doc(`calls/${b.callId}`).get()).data()
       if (!call || call.callerId !== senderUid || call.receiverId !== b.toUid) return res.status(403).json({ error: 'not your call' })

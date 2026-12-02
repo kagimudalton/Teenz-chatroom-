@@ -48,6 +48,15 @@ export const unregisterPush = async (uid) => {
   try { await setDoc(doc(db, 'users', uid), { fcmTokens: arrayRemove(currentToken) }, { merge: true }) } catch { /* ignore */ }
 }
 
+/** Sends a test notification to my own phone(s) and tells me what happened. */
+export const sendTestPush = async () => {
+  const t = await auth.currentUser.getIdToken()
+  const res = await fetch(`${API_BASE}/api/push`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ type: 'test' }) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `Server error ${res.status}`)
+  return data
+}
+
 /** Ask the server to push an alert to the receiver. Never blocks or breaks sending. */
 export const notifyPush = (payload) => {
   const user = auth.currentUser
