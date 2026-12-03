@@ -1,15 +1,25 @@
-import { collection, query, where, getDocs, doc, updateDoc, arrayUnion } from 'firebase/firestore'
-import { db, auth } from './firebase.js'
-import { isNativeApp } from '../utils/platform.js'
+import { collection, query, where, getDocs, getDoc, setDoc, doc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore'
+import { db } from './firebase.js'
 
-const API_BASE = import.meta.env.VITE_PUSH_API_BASE || (isNativeApp() ? 'https://teenz-chatroom.vercel.app' : '')
+const ROOMS = [
+  ['lounge', 'Teenz Lounge', '🏠', 'The main hangout. Say hi!'],
+  ['music', 'Music', '🎵', 'Songs, artists, playlists'],
+  ['gaming', 'Gaming', '🎮', 'Games, squads, clips'],
+  ['school', 'School & Study', '📚', 'Homework help, exams, school life'],
+  ['sports', 'Sports', '⚽', 'Football, basketball and more'],
+  ['memes', 'Memes & Fun', '😂', 'Memes, jokes, random stuff'],
+]
 
-/** Ask the server to create the default rooms if they don't exist yet (harmless to repeat). */
+/** Creates the default rooms if missing. Done from the app itself (no server key needed). */
 export const seedRooms = async () => {
-  const t = await auth.currentUser.getIdToken()
-  const res = await fetch(`${API_BASE}/api/rooms`, { method: 'POST', headers: { Authorization: `Bearer ${t}` } })
-  const j = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(j.error || 'Could not set up rooms')
+  for (const [id, name, emoji, description] of ROOMS) {
+    const ref = doc(db, 'groups', id)
+    if ((await getDoc(ref)).exists()) continue
+    await setDoc(ref, {
+      name: `${emoji} ${name}`, description, photoURL: '', creatorId: 'teenz', admins: [], members: [],
+      isPublic: true, isRoom: true, createdAt: serverTimestamp(), lastMessage: null, lastMessageAt: serverTimestamp(), unreadCount: {},
+    })
+  }
 }
 
 export const listRooms = async () => {

@@ -6,7 +6,10 @@ const ensureInit = () => {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set in Vercel (Settings > Environment Variables). Add it, then redeploy.')
   if (!admin.apps.length) {
     let key
-    try { key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON.') }
+    try { key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole downloaded key file, including the curly braces.') }
+    if (key && typeof key === 'object' && key.serviceAccount) key = key.serviceAccount
+    for (const f of ['project_id', 'client_email', 'private_key']) if (!key?.[f] || typeof key[f] !== 'string') throw new Error(`FIREBASE_SERVICE_ACCOUNT is missing "${f}". Paste the full service-account key file (Firebase > Project settings > Service accounts > Generate new private key).`)
+    if (key.private_key.includes('\\n')) key.private_key = key.private_key.replace(/\\n/g, '\n')
     admin.initializeApp({ credential: admin.credential.cert(key) })
   }
   db = admin.firestore()
@@ -47,6 +50,6 @@ export default async function handler(req, res) {
     }
     return res.json({ ok: true, created })
   } catch (e) {
-    return res.status(500).json({ error: e.message || 'Server error' })
+    return res.status(500).json({ error: e.message || 'Server error', where: String(e.stack || '').split('\n')[1] || '' })
   }
 }

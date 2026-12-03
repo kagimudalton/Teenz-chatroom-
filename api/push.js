@@ -9,6 +9,9 @@ const ensureInit = () => {
   if (!admin.apps.length) {
     let key
     try { key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole downloaded key file, including the curly braces.') }
+    if (key && typeof key === 'object' && key.serviceAccount) key = key.serviceAccount
+    for (const f of ['project_id', 'client_email', 'private_key']) if (!key?.[f] || typeof key[f] !== 'string') throw new Error(`FIREBASE_SERVICE_ACCOUNT is missing "${f}". Paste the full service-account key file (Firebase > Project settings > Service accounts > Generate new private key).`)
+    if (key.private_key.includes('\\n')) key.private_key = key.private_key.replace(/\\n/g, '\n')
     admin.initializeApp({ credential: admin.credential.cert(key) })
   }
   db = admin.firestore()
@@ -29,7 +32,12 @@ const preview = (kind, text) => {
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
-  if (req.method === 'GET') return res.json({ ok: true, hasServiceAccount: !!process.env.FIREBASE_SERVICE_ACCOUNT })
+  if (req.method === 'GET') {
+    const out = { ok: true, hasServiceAccount: !!process.env.FIREBASE_SERVICE_ACCOUNT }
+    try { ensureInit(); out.init = 'ok'; await db.collection('rateLimits').limit(1).get(); out.firestore = 'ok'; await admin.auth().listUsers(1); out.auth = 'ok' }
+    catch (e) { out.ok = false; out.problem = e.message; out.where = String(e.stack || '').split('\n')[1] || '' }
+    return res.json(out)
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   try {
     ensureInit()
@@ -104,6 +112,6 @@ export default async function handler(req, res) {
     return res.json({ sent })
   } catch (e) {
     console.error(e)
-    return res.status(500).json({ error: e.message })
+    return res.status(500).json({ error: e.message, where: String(e.stack || '').split('\n')[1] || '' })
   }
 }
