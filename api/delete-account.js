@@ -1,16 +1,23 @@
 // Vercel serverless function: permanently deletes the signed-in user's account and removes them from everyone else's app.
 import admin from 'firebase-admin'
 
-if (!admin.apps.length) {
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')) })
+// Started lazily inside the handler so a missing/bad key gives a readable error instead of a crash
+let db
+const ensureInit = () => {
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set in Vercel (Settings > Environment Variables). Add it, then redeploy.')
+  if (!admin.apps.length) {
+    let key
+    try { key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole downloaded key file, including the curly braces.') }
+    admin.initializeApp({ credential: admin.credential.cert(key) })
+  }
+  db = admin.firestore()
 }
-const db = admin.firestore()
 const FV = admin.firestore.FieldValue
 
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
 }
 
 const step = async (name, fn, log) => { try { await fn() } catch (e) { log.push(`${name}: ${e.message}`) } }
@@ -18,8 +25,10 @@ const step = async (name, fn, log) => { try { await fn() } catch (e) { log.push(
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method === 'GET') return res.json({ ok: true, hasServiceAccount: !!process.env.FIREBASE_SERVICE_ACCOUNT })
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   try {
+    ensureInit()
     const idToken = (req.headers.authorization || '').replace('Bearer ', '')
     const decoded = await admin.auth().verifyIdToken(idToken)
     const uid = decoded.uid

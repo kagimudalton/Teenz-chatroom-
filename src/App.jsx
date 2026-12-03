@@ -8,6 +8,10 @@ import SignupPage from './pages/SignupPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
 import SplashScreen from './components/ui/SplashScreen.jsx'
 import './styles/global.css'
+import { captureInvite, listenForAppLinks } from './services/inviteService.js'
+
+captureInvite()
+listenForAppLinks()
 
 const App = () => {
   return (

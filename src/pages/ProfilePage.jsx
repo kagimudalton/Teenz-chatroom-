@@ -13,6 +13,7 @@ import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush, sendTestPush } from '../services/pushService.js'
 import AnnounceBox from '../components/chat/AnnounceBox.jsx'
+import InviteBox from '../components/chat/InviteBox.jsx'
 import FindMeSettings from '../components/chat/FindMeSettings.jsx'
 import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
@@ -148,6 +149,7 @@ const ProfilePage = ({ onClose }) => {
           {/* Security */}
           <SecuritySettings />
 
+          <InviteBox />
           <FindMeSettings />
 
           <AnnounceBox />

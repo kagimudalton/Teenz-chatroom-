@@ -2,15 +2,22 @@
 // Needs the env var FIREBASE_SERVICE_ACCOUNT (the whole service-account JSON) in Vercel.
 import admin from 'firebase-admin'
 
-if (!admin.apps.length) {
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')) })
+// Started lazily inside the handler so a missing/bad key gives a readable error instead of a crash
+let db
+const ensureInit = () => {
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set in Vercel (Settings > Environment Variables). Add it, then redeploy.')
+  if (!admin.apps.length) {
+    let key
+    try { key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole downloaded key file, including the curly braces.') }
+    admin.initializeApp({ credential: admin.credential.cert(key) })
+  }
+  db = admin.firestore()
 }
-const db = admin.firestore()
 
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
 }
 
 const preview = (kind, text) => {
@@ -22,9 +29,10 @@ const preview = (kind, text) => {
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method === 'GET') return res.json({ ok: true, hasServiceAccount: !!process.env.FIREBASE_SERVICE_ACCOUNT })
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   try {
-    if (!process.env.FIREBASE_SERVICE_ACCOUNT) return res.status(500).json({ error: 'FIREBASE_SERVICE_ACCOUNT is not set in Vercel (Settings > Environment Variables), or Vercel was not redeployed after adding it.' })
+    ensureInit()
     const idToken = (req.headers.authorization || '').replace('Bearer ', '')
     const { uid: senderUid } = await admin.auth().verifyIdToken(idToken)
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})

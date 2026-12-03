@@ -10,6 +10,9 @@ import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
+import RoomsModal from '../components/chat/RoomsModal.jsx'
+import InviteHandler from '../components/chat/InviteHandler.jsx'
+import WelcomeCard from '../components/chat/WelcomeCard.jsx'
 import UserAvatar from '../components/ui/UserAvatar.jsx'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
 import CallModal from '../components/calls/CallModal.jsx'
@@ -58,6 +61,7 @@ const ChatPage = () => {
   const [activeChat, setActiveChat] = useState(null)
   const [showNewChat, setShowNewChat] = useState(false)
   const [showCreateGroup, setShowCreateGroup] = useState(false)
+  const [showRooms, setShowRooms] = useState(false)
   const [showThemePicker, setShowThemePicker] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showCallModal, setShowCallModal] = useState(false)
@@ -204,6 +208,7 @@ const ChatPage = () => {
     if (showThemePicker) { setShowThemePicker(false); return true }
     if (showNewChat) { setShowNewChat(false); return true }
     if (showCreateGroup) { setShowCreateGroup(false); return true }
+    if (showRooms) { setShowRooms(false); return true }
     if (activeChat && !sidebarOpen) { setSidebarOpen(true); return true }
     if (sidebarTab !== 'all') { setSidebarTab('all'); return true }
     return false
@@ -312,6 +317,14 @@ const ChatPage = () => {
         />
       )}
 
+      <InviteHandler onStart={(id, u) => handleStartConversation(id, u)} />
+      {showRooms && (
+        <RoomsModal
+          onClose={() => setShowRooms(false)}
+          onOpenRoom={(room) => { setActiveChat({ type: 'group', data: room }); setSidebarOpen(false); setShowRooms(false) }}
+        />
+      )}
+
       {showCreateGroup && (
         <CreateGroupModal
           onClose={() => setShowCreateGroup(false)}
@@ -352,10 +365,12 @@ const ChatPage = () => {
         <div className="sidebar-actions" style={{ display: 'flex', gap: 6, padding: '10px 12px' }}>
           <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowNewChat(true)}>👤 Contacts</button>
           <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowCreateGroup(true)}>👥 Group</button>
+          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowRooms(true)}>🏠 Rooms</button>
         </div>
 
         <div className="conv-list">
           {visibleChats.length === 0 && !convsLoading && !groupsLoading ? (
+            sidebarTab === 'all' ? <WelcomeCard onRooms={() => setShowRooms(true)} onFind={() => setShowNewChat(true)} /> :
             <div className="conv-list-empty">
               <p>{sidebarTab === 'unread' ? 'No unread chats' : sidebarTab === 'groups' ? 'No groups yet' : sidebarTab === 'archived' ? 'No archived chats' : 'No chats yet!'}</p>
               {sidebarTab === 'all' && <p>Start a new chat 👋</p>}
