@@ -1,8 +1,12 @@
 // Vercel serverless function: permanently deletes the signed-in user's account and removes them from everyone else's app.
-import { initializeApp, getApps, cert } from 'firebase-admin/app'
-import { getAuth } from 'firebase-admin/auth'
-import { getFirestore, FieldValue } from 'firebase-admin/firestore'
-import { getMessaging } from 'firebase-admin/messaging'
+import { createRequire } from 'module'
+
+// Load firebase-admin through its CommonJS entry points (the ESM wrappers crash on Vercel)
+const require = createRequire(import.meta.url)
+const { initializeApp, getApps, cert } = require('firebase-admin/app')
+const { getAuth } = require('firebase-admin/auth')
+const { getFirestore, FieldValue } = require('firebase-admin/firestore')
+const { getMessaging } = require('firebase-admin/messaging')
 
 // firebase-admin 13 no longer exposes everything on one default object, so rebuild the bits we use
 const admin = {
