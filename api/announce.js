@@ -1,6 +1,19 @@
 // Vercel serverless function: the developer sends ONE message that lands in every user's chat.
 // Only accounts listed in the ADMIN_UIDS env var (comma separated Firebase user ids) are allowed.
-import admin from 'firebase-admin'
+import { initializeApp, getApps, cert } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { getMessaging } from 'firebase-admin/messaging'
+
+// firebase-admin 13 no longer exposes everything on one default object, so rebuild the bits we use
+const admin = {
+  get apps() { return getApps() },
+  initializeApp,
+  credential: { cert },
+  auth: () => getAuth(),
+  messaging: () => getMessaging(),
+  firestore: Object.assign(() => getFirestore(), { FieldValue }),
+}
 
 // Started lazily inside the handler so a missing/bad key gives a readable error instead of a crash
 let db
