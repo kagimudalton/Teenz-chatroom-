@@ -1,22 +1,26 @@
 // Vercel serverless function: creates the default public rooms (safe to call many times).
 import { createRequire } from 'module'
 
-// Load firebase-admin through its CommonJS entry points (the ESM wrappers crash on Vercel)
-const require = createRequire(import.meta.url)
-const { initializeApp, getApps, cert } = require('firebase-admin/app')
-const { getAuth } = require('firebase-admin/auth')
-const { getFirestore, FieldValue } = require('firebase-admin/firestore')
-const { getMessaging } = require('firebase-admin/messaging')
-
-// firebase-admin 13 no longer exposes everything on one default object, so rebuild the bits we use
-const admin = {
-  get apps() { return getApps() },
-  initializeApp,
-  credential: { cert },
-  auth: () => getAuth(),
-  messaging: () => getMessaging(),
-  firestore: Object.assign(() => getFirestore(), { FieldValue }),
+// firebase-admin is loaded only when a request arrives, so a load problem returns a readable error instead of crashing the function
+let _admin
+const load = () => {
+  if (_admin) return _admin
+  const require = createRequire(import.meta.url)
+  const { initializeApp, getApps, cert } = require('firebase-admin/app')
+  const { getAuth } = require('firebase-admin/auth')
+  const { getFirestore, FieldValue } = require('firebase-admin/firestore')
+  const { getMessaging } = require('firebase-admin/messaging')
+  _admin = {
+    apps: { get length() { return getApps().length } },
+    initializeApp,
+    credential: { cert },
+    auth: () => getAuth(),
+    messaging: () => getMessaging(),
+    firestore: Object.assign(() => getFirestore(), { FieldValue }),
+  }
+  return _admin
 }
+const admin = new Proxy({}, { get: (_, k) => load()[k] })
 
 let db
 const ensureInit = () => {

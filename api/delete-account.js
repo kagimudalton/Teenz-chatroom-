@@ -1,22 +1,26 @@
 // Vercel serverless function: permanently deletes the signed-in user's account and removes them from everyone else's app.
 import { createRequire } from 'module'
 
-// Load firebase-admin through its CommonJS entry points (the ESM wrappers crash on Vercel)
-const require = createRequire(import.meta.url)
-const { initializeApp, getApps, cert } = require('firebase-admin/app')
-const { getAuth } = require('firebase-admin/auth')
-const { getFirestore, FieldValue } = require('firebase-admin/firestore')
-const { getMessaging } = require('firebase-admin/messaging')
-
-// firebase-admin 13 no longer exposes everything on one default object, so rebuild the bits we use
-const admin = {
-  get apps() { return getApps() },
-  initializeApp,
-  credential: { cert },
-  auth: () => getAuth(),
-  messaging: () => getMessaging(),
-  firestore: Object.assign(() => getFirestore(), { FieldValue }),
+// firebase-admin is loaded only when a request arrives, so a load problem returns a readable error instead of crashing the function
+let _admin
+const load = () => {
+  if (_admin) return _admin
+  const require = createRequire(import.meta.url)
+  const { initializeApp, getApps, cert } = require('firebase-admin/app')
+  const { getAuth } = require('firebase-admin/auth')
+  const { getFirestore, FieldValue } = require('firebase-admin/firestore')
+  const { getMessaging } = require('firebase-admin/messaging')
+  _admin = {
+    apps: { get length() { return getApps().length } },
+    initializeApp,
+    credential: { cert },
+    auth: () => getAuth(),
+    messaging: () => getMessaging(),
+    firestore: Object.assign(() => getFirestore(), { FieldValue }),
+  }
+  return _admin
 }
+const admin = new Proxy({}, { get: (_, k) => load()[k] })
 
 // Started lazily inside the handler so a missing/bad key gives a readable error instead of a crash
 let db
@@ -32,7 +36,7 @@ const ensureInit = () => {
   }
   db = admin.firestore()
 }
-const FV = admin.firestore.FieldValue
+const FV = new Proxy({}, { get: (_, k) => { const F = admin.firestore.FieldValue; const v = F[k]; return typeof v === 'function' ? v.bind(F) : v } })
 
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
