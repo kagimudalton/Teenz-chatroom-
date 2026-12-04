@@ -3596,3 +3596,18 @@ html,body,#root{height:100%}
 
 .quick-replies-backdrop{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .quick-replies-backdrop .quick-replies-pop{position:relative;bottom:auto;left:auto;width:100%;max-width:480px;max-height:70dvh;border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}
+
+/* ===== sticker packs ===== */
+.sticker-picker { width: 300px; }
+.sticker-tabs { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.sticker-tabs button { flex: 0 0 auto; width: 38px; height: 34px; border-radius: 10px; font-size: 1.15rem; background: transparent; opacity: .6; }
+.sticker-tabs button.active { background: rgba(255,255,255,.12); opacity: 1; }
+.sticker-picker-grid { max-height: 220px; overflow-y: auto; }
+@keyframes sticker-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.sticker-anim-float { animation: sticker-float 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes sticker-jelly { 0%,100% { transform: scale(1,1); } 30% { transform: scale(1.18,.84); } 60% { transform: scale(.88,1.12); } }
+.sticker-anim-jelly { animation: sticker-jelly 1.1s ease-in-out infinite; display: inline-block; }
+@keyframes sticker-wiggle { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+.sticker-anim-wiggle { animation: sticker-wiggle .7s ease-in-out infinite; display: inline-block; }
+@keyframes sticker-zoom { 0%,100% { transform: scale(.9); } 50% { transform: scale(1.15); } }
+.sticker-anim-zoom { animation: sticker-zoom 1.2s ease-in-out infinite; display: inline-block; }
