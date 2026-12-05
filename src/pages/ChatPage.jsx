@@ -10,6 +10,7 @@ import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
+import E2EESetup from '../components/chat/E2EESetup.jsx'
 import RoomsModal from '../components/chat/RoomsModal.jsx'
 import InviteHandler from '../components/chat/InviteHandler.jsx'
 import WelcomeCard from '../components/chat/WelcomeCard.jsx'
@@ -317,6 +318,7 @@ const ChatPage = () => {
         />
       )}
 
+      <E2EESetup />
       <InviteHandler onStart={(id, u) => handleStartConversation(id, u)} />
       {showRooms && (
         <RoomsModal

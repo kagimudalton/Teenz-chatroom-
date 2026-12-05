@@ -1,0 +1,141 @@
+import { collection, doc, getDoc, getDocs, setDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore'
+import { db } from './firebase.js'
+import * as C from './e2eeCore.js'
+
+// ---- this device's keys live in the browser's IndexedDB, never on our server ----
+const idb = () => new Promise((res, rej) => {
+  const r = indexedDB.open('teenz-e2ee', 1)
+  r.onupgradeneeded = () => r.result.createObjectStore('keys')
+  r.onsuccess = () => res(r.result)
+  r.onerror = () => rej(r.error)
+})
+const idbGet = async (k) => { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction('keys').objectStore('keys').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) }) }
+const idbSet = async (k, v) => { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction('keys', 'readwrite').objectStore('keys').put(v, k); q.onsuccess = () => res(); q.onerror = () => rej(q.error) }) }
+
+const localCache = new Map() // uid -> { deviceId, privateKey, publicJwk }
+const deviceLabel = () => { const u = navigator.userAgent; return /Electron/i.test(u) ? 'Windows app' : /Android/i.test(u) ? 'Android' : /iPhone|iPad/i.test(u) ? 'iPhone' : 'Web browser' }
+
+const publish = async (uid, dev, isNew) => {
+  const ref = doc(db, 'users', uid, 'devices', dev.deviceId)
+  await setDoc(ref, { publicKey: dev.publicJwk, name: deviceLabel(), lastSeen: serverTimestamp(), ...(isNew ? { createdAt: serverTimestamp() } : {}) }, { merge: true })
+}
+
+const createDevice = async (uid) => {
+  const kp = await C.newDeviceKeys()
+  const dev = { deviceId: crypto.randomUUID(), privateKey: kp.privateKey, publicJwk: await C.exportJwk(kp.publicKey) }
+  await idbSet(`device:${uid}`, dev)
+  localCache.set(uid, dev)
+  await publish(uid, dev, true)
+  return dev
+}
+
+const getLocal = async (uid) => {
+  if (localCache.has(uid)) return localCache.get(uid)
+  const d = await idbGet(`device:${uid}`)
+  if (d) localCache.set(uid, d)
+  return d || null
+}
+
+/** Run when the app opens. 'ready' = good to go. 'restore-available' = no keys on this phone but a backup exists: ask the user. */
+export const initE2EE = async (uid) => {
+  const dev = await getLocal(uid)
+  if (dev) { await publish(uid, dev, false); return { status: 'ready' } }
+  const b = await getDoc(doc(db, 'users', uid, 'keyBackup', 'main'))
+  if (b.exists()) return { status: 'restore-available' }
+  await createDevice(uid)
+  return { status: 'ready' }
+}
+export const startFresh = (uid) => createDevice(uid)
+
+export const restoreFromBackup = async (uid, password) => {
+  const b = await getDoc(doc(db, 'users', uid, 'keyBackup', 'main'))
+  if (!b.exists()) throw new Error('No backup found')
+  const data = await C.unlockBackup(b.data(), password)
+  const dev = { deviceId: data.deviceId, privateKey: await C.importPrivate(data.privateJwk), publicJwk: data.publicJwk }
+  await idbSet(`device:${uid}`, dev)
+  localCache.set(uid, dev)
+  await publish(uid, dev, false)
+}
+
+export const hasBackup = async (uid) => {
+  const b = await getDoc(doc(db, 'users', uid, 'keyBackup', 'main'))
+  return b.exists() ? (b.data().savedAt?.toDate?.() || true) : null
+}
+
+export const createBackup = async (uid, password) => {
+  const dev = await getLocal(uid)
+  if (!dev) throw new Error('Private chats are not set up on this device yet')
+  const locked = await C.lockBackup({ deviceId: dev.deviceId, privateJwk: await C.exportJwk(dev.privateKey), publicJwk: dev.publicJwk }, password)
+  await setDoc(doc(db, 'users', uid, 'keyBackup', 'main'), { ...locked, savedAt: serverTimestamp() })
+}
+
+// ---- other people's devices ----
+const devCache = new Map()
+export const getDevices = async (uid, force = false) => {
+  const c = devCache.get(uid)
+  if (!force && c && Date.now() - c.t < 30000) return c.list
+  const snap = await getDocs(query(collection(db, 'users', uid, 'devices'), orderBy('lastSeen', 'desc'), limit(5)))
+  const list = snap.docs.map((d) => ({ deviceId: d.id, publicKey: d.data().publicKey, name: d.data().name }))
+  devCache.set(uid, { t: Date.now(), list })
+  return list
+}
+const pubCache = new Map()
+const getDevicePublic = async (uid, deviceId) => {
+  const k = `${uid}/${deviceId}`
+  if (pubCache.has(k)) return pubCache.get(k)
+  const s = await getDoc(doc(db, 'users', uid, 'devices', deviceId))
+  if (!s.exists()) throw new Error('unknown-device')
+  pubCache.set(k, s.data().publicKey)
+  return s.data().publicKey
+}
+
+export const PEER_NO_E2EE = 'PEER_NO_E2EE'
+
+/** Lock a payload for the other person and for all of my own devices. */
+export const encryptForPeer = async (conversationId, myUid, peerUid, payload) => {
+  const me = await getLocal(myUid)
+  if (!me) throw new Error('SELF_NOT_READY')
+  const [peers, mine] = await Promise.all([getDevices(peerUid), getDevices(myUid)])
+  if (!peers.length) throw new Error(PEER_NO_E2EE)
+  const targets = new Map()
+  ;[...peers, ...mine].forEach((d) => targets.set(d.deviceId, d))
+  targets.set(me.deviceId, { deviceId: me.deviceId, publicKey: me.publicJwk })
+  return C.encryptPayload({ payload, aad: `${conversationId}|${myUid}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, targets: [...targets.values()] })
+}
+
+export const readPayload = async (msg, viewerUid) => {
+  const me = await getLocal(viewerUid)
+  if (!me) throw new Error('SELF_NOT_READY')
+  const senderPublic = msg.enc.from === me.deviceId ? me.publicJwk : await getDevicePublic(msg.senderId, msg.enc.from)
+  return C.decryptPayload({ enc: msg.enc, aad: `${msg.conversationId}|${msg.senderId}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, senderPublic })
+}
+
+/** Turns a stored message into one the screen can show. Plain (older) messages pass through. */
+export const decryptMessage = async (msg, viewerUid) => {
+  if (!msg.enc) return msg
+  try {
+    const p = await readPayload(msg, viewerUid)
+    return { ...msg, text: p.text, replyTo: msg.replyTo ? { ...msg.replyTo, text: p.replyText ?? null } : null, encrypted: true }
+  } catch {
+    return { ...msg, text: "🔒 This message can't be opened on this device", encrypted: true, undecryptable: true }
+  }
+}
+
+// ---- verification ----
+export const getSafetyNumber = async (myUid, peerUid) => {
+  const [a, b] = await Promise.all([getDevices(myUid, true), getDevices(peerUid, true)])
+  const fa = await Promise.all(a.map((d) => C.fingerprint(d.publicKey)))
+  const fb = await Promise.all(b.map((d) => C.fingerprint(d.publicKey)))
+  return C.safetyNumber(fa, fb)
+}
+
+/** True when the other person has a device we have not seen before (new phone, reinstall...). */
+export const peerDevicesChanged = async (peerUid) => {
+  const key = `teenz_known_dev_${peerUid}`
+  const now = (await getDevices(peerUid, true)).map((d) => d.deviceId)
+  let known = null
+  try { known = JSON.parse(localStorage.getItem(key) || 'null') } catch { /* ignore */ }
+  try { localStorage.setItem(key, JSON.stringify([...new Set([...(known || []), ...now])])) } catch { /* ignore */ }
+  if (!known) return false
+  return now.some((id) => !known.includes(id))
+}

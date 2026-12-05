@@ -11,6 +11,7 @@ on:
       - 'capacitor.config.json'
       - 'index.html'
       - 'package.json'
+      - 'android-native/**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -148,6 +149,9 @@ jobs:
               }
           }
           EOF
+
+      - name: Add native screen sharing
+        run: python3 android-native/apply.py
 
       - name: Show the app's signing fingerprint (needed once so invite links open in the app)
         env:

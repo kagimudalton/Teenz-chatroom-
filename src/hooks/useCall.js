@@ -6,6 +6,8 @@ import { db } from '../services/firebase.js'
 import { logCallMessage } from '../services/chatService.js'
 import { generateConversationId } from '../utils/helpers.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
+import toast from 'react-hot-toast'
+import { startNativeShare } from '../utils/nativeScreenShare.js'
 
 export const useCall = () => {
   const { user } = useAuth()
@@ -23,6 +25,7 @@ export const useCall = () => {
   const peerConnectionRef = useRef(null)
   const localStreamRef = useRef(null)
   const screenStreamRef = useRef(null)
+  const nativeStopRef = useRef(null)
   const cameraTrackRef = useRef(null)
   const isCallerRef = useRef(false)
   const reachedActiveRef = useRef(false)
@@ -233,7 +236,17 @@ export const useCall = () => {
 
     if (!isScreenSharing) {
       try {
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true })
+        const hasSender = peerConnection.getSenders().some(s => s.track && s.track.kind === 'video')
+        if (!hasSender) { toast('Screen sharing works in video calls. Start a video call first.'); return }
+        let screenStream
+        if (navigator.mediaDevices?.getDisplayMedia) {
+          screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true })
+        } else {
+          // Android app: use the phone's own screen capture
+          const native = await startNativeShare(() => revertToCamera())
+          nativeStopRef.current = native.stop
+          screenStream = native.stream
+        }
         const screenTrack = screenStream.getVideoTracks()[0]
         screenStreamRef.current = screenStream
 
@@ -251,6 +264,7 @@ export const useCall = () => {
         }
       } catch (err) {
         console.warn('Screen share failed or was cancelled:', err.message)
+        if (err.message && err.message !== 'cancelled' && err.name !== 'NotAllowedError') toast.error(err.message)
       }
     } else {
       revertToCamera()
@@ -269,6 +283,7 @@ export const useCall = () => {
       screenStreamRef.current.getTracks().forEach(t => t.stop())
       screenStreamRef.current = null
     }
+    if (nativeStopRef.current) { nativeStopRef.current(); nativeStopRef.current = null }
     setIsScreenSharing(false)
   }, [])
 
@@ -276,6 +291,7 @@ export const useCall = () => {
     localStreamRef.current?.getTracks().forEach(t => t.stop())
     screenStreamRef.current?.getTracks().forEach(t => t.stop())
     screenStreamRef.current = null
+    if (nativeStopRef.current) { nativeStopRef.current(); nativeStopRef.current = null }
     cameraTrackRef.current = null
     setIsScreenSharing(false)
     if (callDocUnsubRef.current) { callDocUnsubRef.current(); callDocUnsubRef.current = null }

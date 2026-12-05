@@ -13,12 +13,15 @@ import InstallAppButton from '../components/ui/InstallAppButton.jsx'
 import toast from 'react-hot-toast'
 import { registerPush, sendTestPush } from '../services/pushService.js'
 import AnnounceBox from '../components/chat/AnnounceBox.jsx'
+import TranslateLang from '../components/chat/TranslateLang.jsx'
+import E2EESettings from '../components/chat/E2EESettings.jsx'
 import InviteBox from '../components/chat/InviteBox.jsx'
 import FindMeSettings from '../components/chat/FindMeSettings.jsx'
 import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
+import { speak } from '../components/ui/DailyGreeting.jsx'
 
 const ProfilePage = ({ onClose }) => {
   const { user, userProfile, refreshProfile, logout } = useAuth()
@@ -149,7 +152,9 @@ const ProfilePage = ({ onClose }) => {
           {/* Security */}
           <SecuritySettings />
 
+          <E2EESettings />
           <InviteBox />
+          <TranslateLang />
           <FindMeSettings />
 
           <AnnounceBox />
@@ -163,6 +168,7 @@ const ProfilePage = ({ onClose }) => {
               <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
               Daily greeting (holidays, weekends, new week and month)
             </label>
+            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={() => { if (!speak('Ho ho ho! Merry Christmas from Teenz!')) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Hear a voice greeting</button>
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
                 try {

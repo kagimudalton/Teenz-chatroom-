@@ -3,6 +3,7 @@ import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
+import { encryptForPeer, decryptMessage, readPayload, PEER_NO_E2EE } from './e2eeService.js'
 import { generateConversationId } from '../utils/helpers.js'
 
 export const logCallMessage = async (conversationId, callerId, receiverId, callType, callStatus, durationSeconds = null) => {
@@ -32,7 +33,7 @@ export const pinMessage = async (conversationId, message) => {
   await updateDoc(doc(db, 'conversations', conversationId), {
     pinnedMessage: {
       messageId: message.messageId || message.id,
-      text: message.text,
+      text: message.encrypted ? '🔒 Message' : message.text,
       type: message.type,
       senderId: message.senderId,
     },
@@ -100,7 +101,16 @@ export const declineRequest = (conversationId) => deleteDoc(doc(db, 'conversatio
 export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null) => {
   if (!text.trim()) throw new Error('Message cannot be empty.')
   if (text.length > 2000) throw new Error('Message too long.')
-  return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: text.trim(), mediaURL: null, replyTo: buildReplyTo(replyingTo), disappearingDuration })
+  const payload = { text: text.trim(), replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null }
+  let enc
+  try {
+    enc = await encryptForPeer(conversationId, senderId, receiverId, payload)
+  } catch (e) {
+    if (e.message === PEER_NO_E2EE) throw new Error('This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.')
+    if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
+    throw new Error('Could not encrypt this message, so it was not sent.')
+  }
+  return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: null, enc, mediaURL: null, replyTo: buildReplyTo(replyingTo, true), disappearingDuration })
 }
 
 export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null, viewOnce = false) => {
@@ -112,13 +122,13 @@ export const sendStickerMessage = async (conversationId, senderId, receiverId, s
   return sendMessage(conversationId, { senderId, receiverId, type: 'sticker', text: null, mediaURL: null, stickerId, disappearingDuration })
 }
 
-const buildReplyTo = (originalMsg) => {
+const buildReplyTo = (originalMsg, hideText = false) => {
   if (!originalMsg) return null
   return {
     messageId: originalMsg.messageId || originalMsg.id || null,
     senderId: originalMsg.senderId || null,
     type: originalMsg.type || 'text',
-    text: originalMsg.type === 'text' ? (originalMsg.text || '') : null,
+    text: originalMsg.type === 'text' && !hideText ? (originalMsg.text || '') : null,
   }
 }
 
@@ -127,7 +137,7 @@ const sendMessage = async (conversationId, messageData) => {
   const messagesRef = collection(db, 'conversations', conversationId, 'messages')
   const msgRef = doc(messagesRef)
   const expiresAt = messageData.disappearingDuration ? Date.now() + messageData.disappearingDuration : null
-  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
+  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, enc: messageData.enc || null, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
   batch.set(msgRef, message)
   const convRef = doc(db, 'conversations', conversationId)
   // message requests: the requester gets ONE message until accepted; a reply from the other person accepts it
@@ -137,10 +147,10 @@ const sendMessage = async (conversationId, messageData) => {
     if (cur.requestFrom === messageData.senderId) requestUpdate.requestSent = true
     else requestUpdate.pending = false
   }
-  batch.update(convRef, { ...requestUpdate, lastMessage: { text: messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
+  batch.update(convRef, { ...requestUpdate, lastMessage: { enc: messageData.enc || null, text: messageData.enc ? '🔒 Message' : messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   await batch.commit()
   logEvent('message_sent', { type: messageData.type })
-  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.text })
+  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.enc ? undefined : messageData.text })
   return message
 }
 
@@ -178,14 +188,27 @@ export const markMessagesAsRead = async (conversationId, currentUserId) => {
 
 export const subscribeToMessages = (conversationId, viewerId, callback, messageLimit = 50) => {
   const q = query(collection(db, 'conversations', conversationId, 'messages'), orderBy('createdAt', 'asc'), limit(messageLimit))
-  return onSnapshot(q, (snapshot) => {
+  let seq = 0
+  return onSnapshot(q, async (snapshot) => {
+    const mine = ++seq
     const now = Date.now()
-    const messages = snapshot.docs
+    const raw = snapshot.docs
       .map((d) => ({ ...d.data(), id: d.id }))
       .filter((msg) => !msg.expiresAt || msg.expiresAt > now)
       .filter((msg) => !(msg.deletedFor || []).includes(viewerId))
-    callback(messages)
+    const messages = await Promise.all(raw.map((m) => decryptMessage(m, viewerId)))
+    if (mine === seq) callback(messages)
   }, (err) => { console.warn('Messages listener error:', err) })
+}
+
+// Private messages: this phone unlocks the newest message so the chat list and alerts show real text.
+const withPreview = async (conv, uid) => {
+  const lm = conv.lastMessage
+  if (!lm?.enc) return conv
+  try {
+    const p = await readPayload({ enc: lm.enc, senderId: lm.senderId, conversationId: conv.id }, uid)
+    return { ...conv, lastMessage: { ...lm, text: p.text, encrypted: true } }
+  } catch { return conv }
 }
 
 export const subscribeToConversations = (userId, callback) => {
@@ -203,9 +226,9 @@ export const subscribeToConversations = (userId, callback) => {
           if (!otherUserId) return null
           try {
             const otherUserSnap = await getDoc(doc(db, 'users', otherUserId))
-            return { ...conv, id: d.id, otherUser: otherUserSnap.exists() ? otherUserSnap.data() : { uid: otherUserId, username: 'Unknown' } }
+            return await withPreview({ ...conv, id: d.id, otherUser: otherUserSnap.exists() ? otherUserSnap.data() : { uid: otherUserId, username: 'Unknown' } }, userId)
           } catch {
-            return { ...conv, id: d.id, otherUser: { uid: otherUserId, username: 'Unknown' } }
+            return await withPreview({ ...conv, id: d.id, otherUser: { uid: otherUserId, username: 'Unknown' } }, userId)
           }
         })
       )
@@ -249,6 +272,13 @@ export const editMessage = async (conversationId, messageId, newText, createdAt 
     }
   }
   const msgRef = doc(db, 'conversations', conversationId, 'messages', messageId)
+  const cur = (await getDoc(msgRef)).data() || {}
+  if (cur.enc) {
+    const old = await readPayload({ ...cur, conversationId }, cur.senderId)
+    const enc = await encryptForPeer(conversationId, cur.senderId, cur.receiverId, { text: newText, replyText: old.replyText ?? null })
+    await updateDoc(msgRef, { enc, text: null, edited: true, editedAt: serverTimestamp() })
+    return
+  }
   await updateDoc(msgRef, { text: newText, edited: true, editedAt: serverTimestamp() })
 }
 

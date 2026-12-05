@@ -28,6 +28,9 @@ import { applyWallpaper } from '../../utils/applyWallpaper.js'
 import MessageTicks from '../ui/MessageTicks.jsx'
 import ScheduleModal from './ScheduleModal.jsx'
 import RequestBar from './RequestBar.jsx'
+import SafetyNumber from './SafetyNumber.jsx'
+import { peerDevicesChanged } from '../../services/e2eeService.js'
+import { translateText } from '../../services/translateService.js'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
   const { nameOf, isContact } = useContacts()
@@ -59,6 +62,26 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [pendingMedia, setPendingMedia] = useState(null)
   const [showQuick, setShowQuick] = useState(false)
   const [contextMenu, setContextMenu] = useState(null)
+  const [translations, setTranslations] = useState({})
+  const [showSafety, setShowSafety] = useState(false)
+  useEffect(() => {
+    if (!otherUser?.uid) return
+    peerDevicesChanged(otherUser.uid).then((changed) => {
+      if (changed) toast(`🔐 ${nameOf(otherUser)}'s security code changed (new phone, reinstall or added device). Open the menu and tap Verify if this is unexpected.`, { duration: 9000 })
+    }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otherUser?.uid])
+  const handleTranslate = async (msg) => {
+    const id = msg.messageId || msg.id
+    setContextMenu(null)
+    setTranslations((t) => ({ ...t, [id]: { loading: true } }))
+    try {
+      const text = await translateText(msg.text)
+      setTranslations((t) => ({ ...t, [id]: { text } }))
+    } catch (e) {
+      setTranslations((t) => ({ ...t, [id]: { error: e.message || 'Could not translate' } }))
+    }
+  }
   const [otherTyping, setOtherTyping] = useState(false)
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
@@ -354,6 +377,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         <ScheduleModal conversationId={conversationId} receiverId={otherUser.uid} initialText={text} onClose={() => setShowSchedule(false)} onScheduled={() => setText('')} />
       )}
 
+      {showSafety && <SafetyNumber peerUid={otherUser.uid} peerName={nameOf(otherUser)} onClose={() => setShowSafety(false)} />}
       {fullscreenMedia && (
         <FullscreenViewer mediaURL={fullscreenMedia.url} mediaType={fullscreenMedia.type} onClose={() => setFullscreenMedia(null)} />
       )}
@@ -374,6 +398,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
             <button onClick={() => { setEditingMsg(contextMenu); setEditText(contextMenu.text); setContextMenu(null) }}>✏️ Edit</button>
           )}
           <button onClick={() => { setForwardMsg(contextMenu); setContextMenu(null) }}>↗️ Forward</button>
+          {contextMenu.type === 'text' && contextMenu.text && <button onClick={() => handleTranslate(contextMenu)}>🌐 Translate</button>}
           <button onClick={() => handleTogglePin(contextMenu)}>
             {pinnedMessage?.messageId === (contextMenu.messageId || contextMenu.id) ? '📌 Unpin' : '📌 Pin message'}
           </button>
@@ -438,6 +463,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
             <button onClick={handleToggleMute}>{isMuted ? '🔔 Unmute' : '🔕 Mute notifications'}</button>
             <button onClick={handleClearChat}>🧹 Clear chat</button>
             <button onClick={handleReport}>🚩 Report</button>
+            <button onClick={() => { setShowSafety(true); setShowMenu(false) }}>🔐 Verify encryption</button>
             <button onClick={handleToggleBlock}>{isBlocked ? '✅ Unblock user' : '🚫 Block user'}</button>
           </div>
         )}
@@ -535,6 +561,14 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                           {msg.edited && <span className="msg-edited"> (edited)</span>}
                         </p>
                       )}
+                      {msg.type === 'text' && translations[msg.messageId || msg.id] && (() => {
+                        const tr = translations[msg.messageId || msg.id]
+                        return (
+                          <p className="msg-translation" style={{ fontSize: '.85rem', opacity: .85, borderTop: '1px solid rgba(255,255,255,.2)', marginTop: 4, paddingTop: 4 }}>
+                            🌐 {tr.loading ? 'Translating…' : tr.error ? tr.error : tr.text}
+                          </p>
+                        )
+                      })()}
                       {msg.viewOnce && (msg.type === 'image' || msg.type === 'video') && (
                         msg.viewOnceOpened ? (
                           <div className="view-once opened"><span className="view-once-icon">○</span> Opened</div>

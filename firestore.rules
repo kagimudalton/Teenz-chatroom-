@@ -7,6 +7,15 @@ service cloud.firestore {
       allow list: if false;
       allow write: if request.auth != null && request.auth.uid == uid;
 
+      // end-to-end encryption: public keys of my devices (anyone signed in may read, only I may write)
+      match /devices/{deviceId} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+      // optional chat-key backup, locked with my own password: only I can touch it
+      match /keyBackup/{id} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
       // my saved contacts: private to me
       match /contacts/{contactId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;

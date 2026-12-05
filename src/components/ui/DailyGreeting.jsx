@@ -1,13 +1,27 @@
 import { useEffect, useState } from 'react'
 import { getGreeting, isGreetingEnabled } from '../../services/holidayService.js'
 
-const speak = (text) => {
+/** Speaks a phrase. Waits for the phone's voices to load first (Android loads them late). Returns false if there is no voice engine. */
+export const speak = (text) => {
   try {
-    if (!('speechSynthesis' in window)) return
-    const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}\s,.!?'-]/gu, ''))
-    u.rate = 0.95; u.pitch = 1.1
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
-  } catch { /* ignore */ }
+    const synth = window.speechSynthesis
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return false
+    const clean = text.replace(/[^\p{L}\p{N}\s,.!?'-]/gu, '')
+    let done = false
+    const go = () => {
+      if (done) return
+      done = true
+      const u = new SpeechSynthesisUtterance(clean)
+      const voices = synth.getVoices()
+      const v = voices.find((x) => /^en[-_]/i.test(x.lang)) || voices[0]
+      if (v) { u.voice = v; u.lang = v.lang } else u.lang = 'en-US'
+      u.rate = 0.95; u.pitch = 1.1; u.volume = 1
+      synth.cancel(); synth.resume?.(); synth.speak(u)
+    }
+    if (synth.getVoices().length) go()
+    else { synth.onvoiceschanged = go; setTimeout(go, 700) }
+    return true
+  } catch { return false }
 }
 
 /** Once per day: shows (and speaks) a greeting for holidays, weekends, new weeks and new months. */
@@ -29,6 +43,7 @@ const DailyGreeting = () => {
     <div className="daily-greeting" onClick={() => setVisible(false)}>
       <span className="daily-greeting-emoji">{g.emoji}</span>
       <span>{g.text}</span>
+      <button type="button" aria-label="Play greeting" onClick={(e) => { e.stopPropagation(); speak(g.speech) }} style={{ marginLeft: 10, background: 'none', fontSize: '1.2rem' }}>🔊</button>
     </div>
   )
 }
