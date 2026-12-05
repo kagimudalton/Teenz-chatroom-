@@ -322,6 +322,7 @@ const ChatPage = () => {
         <RoomsModal
           onClose={() => setShowRooms(false)}
           onOpenRoom={(room) => { setActiveChat({ type: 'group', data: room }); setSidebarOpen(false); setShowRooms(false) }}
+          onStartChat={(id, u) => { handleStartConversation(id, u); setShowRooms(false) }}
         />
       )}
 
@@ -365,7 +366,7 @@ const ChatPage = () => {
         <div className="sidebar-actions" style={{ display: 'flex', gap: 6, padding: '10px 12px' }}>
           <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowNewChat(true)}>👤 Contacts</button>
           <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowCreateGroup(true)}>👥 Group</button>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowRooms(true)}>🏠 Rooms</button>
+          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowRooms(true)}>🧭 Explore</button>
         </div>
 
         <div className="conv-list">
@@ -461,6 +462,7 @@ const ChatPage = () => {
           activeChat.type === 'dm' ? (
             <MessageArea
               conversationId={liveActiveChatData.id}
+              conv={liveActiveChatData}
               otherUser={liveActiveChatData.otherUser}
               disappearingDuration={liveActiveChatData.disappearingDuration}
               isBlocked={userProfile?.blockedUsers?.includes(liveActiveChatData.otherUser?.uid)}

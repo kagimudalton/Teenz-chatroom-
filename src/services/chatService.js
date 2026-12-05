@@ -1,5 +1,5 @@
 import { notifyPush } from './pushService.js'
-import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, increment } from 'firebase/firestore'
+import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, increment } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
@@ -83,6 +83,20 @@ export const getOrCreateConversation = async (uid1, uid2) => {
   return conversationId
 }
 
+/** Starting a chat with a stranger (e.g. from Discover): it arrives as a request they can accept or decline. */
+export const getOrCreateRequestConversation = async (uid1, uid2) => {
+  const conversationId = generateConversationId(uid1, uid2)
+  const convRef = doc(db, 'conversations', conversationId)
+  const convSnap = await getDoc(convRef)
+  if (!convSnap.exists()) {
+    await setDoc(convRef, { conversationId, participants: [uid1, uid2], pending: true, requestFrom: uid1, requestSent: false, createdAt: serverTimestamp(), lastMessage: null, lastMessageAt: serverTimestamp(), unreadCount: { [uid1]: 0, [uid2]: 0 } })
+  }
+  return conversationId
+}
+
+export const acceptRequest = (conversationId) => updateDoc(doc(db, 'conversations', conversationId), { pending: false })
+export const declineRequest = (conversationId) => deleteDoc(doc(db, 'conversations', conversationId))
+
 export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null) => {
   if (!text.trim()) throw new Error('Message cannot be empty.')
   if (text.length > 2000) throw new Error('Message too long.')
@@ -116,7 +130,14 @@ const sendMessage = async (conversationId, messageData) => {
   const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
   batch.set(msgRef, message)
   const convRef = doc(db, 'conversations', conversationId)
-  batch.update(convRef, { lastMessage: { text: messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
+  // message requests: the requester gets ONE message until accepted; a reply from the other person accepts it
+  const cur = (await getDoc(convRef)).data() || {}
+  const requestUpdate = {}
+  if (cur.pending) {
+    if (cur.requestFrom === messageData.senderId) requestUpdate.requestSent = true
+    else requestUpdate.pending = false
+  }
+  batch.update(convRef, { ...requestUpdate, lastMessage: { text: messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   await batch.commit()
   logEvent('message_sent', { type: messageData.type })
   if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.text })

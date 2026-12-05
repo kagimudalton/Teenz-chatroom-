@@ -27,8 +27,9 @@ import { saveContact } from '../../services/contactsService.js'
 import { applyWallpaper } from '../../utils/applyWallpaper.js'
 import MessageTicks from '../ui/MessageTicks.jsx'
 import ScheduleModal from './ScheduleModal.jsx'
+import RequestBar from './RequestBar.jsx'
 
-const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted }) => {
+const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
   const { nameOf, isContact } = useContacts()
   const { user, refreshProfile } = useAuth()
   const { messages, loading, bottomRef } = useMessages(conversationId)
@@ -635,6 +636,8 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       )}
 
       <QuickReplies open={showQuick} onClose={() => setShowQuick(false)} onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
+
+      <RequestBar conv={conv} myUid={user.uid} otherName={nameOf(otherUser)} otherUid={otherUser.uid} onGone={onExitChat} refreshProfile={refreshProfile} />
 
       {isBlocked ? (
         <div className="blocked-banner">

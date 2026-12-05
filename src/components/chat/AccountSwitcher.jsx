@@ -4,7 +4,7 @@ import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../../services/firebase.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { getSavedAccounts, removeSavedAccount } from '../../services/accountsService.js'
-import { signInWithGoogle } from '../../services/authService.js'
+import { signInWithGoogle, signInWithEmail, getFriendlyAuthError } from '../../services/authService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
 
@@ -13,6 +13,8 @@ const AccountSwitcher = () => {
   const navigate = useNavigate()
   const [accounts, setAccounts] = useState(getSavedAccounts())
   const [switching, setSwitching] = useState(false)
+  const [pwFor, setPwFor] = useState(null) // email account waiting for its password
+  const [pw, setPw] = useState('')
 
   const otherAccounts = accounts.filter(a => a.uid !== user?.uid)
 
@@ -30,17 +32,27 @@ const AccountSwitcher = () => {
         if (signedInUser) navigate('/chat', { replace: true })
         // If signedInUser is null, a redirect-based fallback kicked in and the page is navigating away.
       } else {
-        await logout()
-        navigate('/login', { state: { prefillEmail: account.email } })
+        setPwFor(account); setPw('')
       }
     } catch (err) {
       if (err?.code !== 'auth/popup-closed-by-user') {
         toast.error('Could not switch accounts. Please try again.')
       }
-      if (account.authProvider !== 'google') {
-        navigate('/login', { state: { prefillEmail: account.email } })
-      }
     } finally {
+      setSwitching(false)
+    }
+  }
+
+  const submitPassword = async (e) => {
+    e.preventDefault()
+    if (!pw || switching) return
+    setSwitching(true)
+    try {
+      if (user?.uid) updateDoc(doc(db, 'users', user.uid), { isOnline: false, lastSeen: serverTimestamp() }).catch(() => {})
+      await signInWithEmail({ email: pwFor.email, password: pw, rememberMe: true })
+      window.location.replace('/chat')
+    } catch (err) {
+      toast.error(getFriendlyAuthError?.(err) || 'Wrong password, try again')
       setSwitching(false)
     }
   }
@@ -81,6 +93,17 @@ const AccountSwitcher = () => {
         ))}
       </div>
       <button className="add-account-btn" onClick={handleAddAccount} disabled={switching}>+ Add another account</button>
+      {pwFor && (
+        <form onSubmit={submitPassword} style={{ marginTop: 10, padding: 12, borderRadius: 14, background: 'rgba(255,255,255,.06)', border: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '.85rem', marginBottom: 8 }}>Password for <b>{pwFor.email}</b></div>
+          <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" autoComplete="current-password"
+            style={{ width: '100%', padding: 12, borderRadius: 12, background: 'rgba(255,255,255,.07)', border: '1px solid var(--border)' }} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button type="submit" className="auth-submit-btn" disabled={switching || !pw}>{switching ? 'Switching…' : 'Switch'}</button>
+            <button type="button" onClick={() => setPwFor(null)} style={{ padding: '0 14px' }}>Cancel</button>
+          </div>
+        </form>
+      )}
     </div>
   )
 }
