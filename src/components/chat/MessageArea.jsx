@@ -29,7 +29,7 @@ import MessageTicks from '../ui/MessageTicks.jsx'
 import ScheduleModal from './ScheduleModal.jsx'
 import RequestBar from './RequestBar.jsx'
 import SafetyNumber from './SafetyNumber.jsx'
-import { peerDevicesChanged } from '../../services/e2eeService.js'
+import { peerDevicesChanged, loadMedia } from '../../services/e2eeService.js'
 import { translateText } from '../../services/translateService.js'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
@@ -64,6 +64,14 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [contextMenu, setContextMenu] = useState(null)
   const [translations, setTranslations] = useState({})
   const [showSafety, setShowSafety] = useState(false)
+  const [videoUrls, setVideoUrls] = useState({})
+  const [videoBusy, setVideoBusy] = useState({})
+  const handleLoadVideo = async (msg) => {
+    setVideoBusy((b) => ({ ...b, [msg.id]: true }))
+    try { const url = await loadMedia(msg); setVideoUrls((v) => ({ ...v, [msg.id]: url })) }
+    catch { toast.error('Could not load this video') }
+    finally { setVideoBusy((b) => ({ ...b, [msg.id]: false })) }
+  }
   useEffect(() => {
     if (!otherUser?.uid) return
     peerDevicesChanged(otherUser.uid).then((changed) => {
@@ -214,9 +222,13 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     }
   }
 
-  const handleOpenViewOnce = (msg) => {
-    setFullscreenMedia({ url: msg.mediaURL, type: msg.type })
-    openViewOnceMessage(conversationId, msg.id).catch(() => {})
+  const handleOpenViewOnce = async (msg) => {
+    try {
+      const url = msg.mediaURL || (msg.media ? await loadMedia(msg) : null)
+      if (!url) { toast.error('This is no longer available'); return }
+      setFullscreenMedia({ url, type: msg.type })
+      openViewOnceMessage(conversationId, msg.id).catch(() => {})
+    } catch { toast.error('Could not open this') }
   }
 
   const handleVoiceNote = async (audioBlob) => {
@@ -580,13 +592,24 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                           </button>
                         )
                       )}
-                      {!msg.viewOnce && msg.type === 'image' && (
+                      {!msg.viewOnce && msg.type === 'image' && msg.media && !msg.mediaURL && (
+                        <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>
+                      )}
+                      {!msg.viewOnce && msg.type === 'image' && !(msg.media && !msg.mediaURL) && (
                         <img src={msg.mediaURL} alt="Shared" className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />
                       )}
-                  {!msg.viewOnce && msg.type === 'video' && (
-                    <LazyVideo src={msg.mediaURL} className="msg-video" />
+                  {!msg.viewOnce && msg.type === 'video' && msg.media && !msg.mediaURL && !videoUrls[msg.id] && (
+                    <button type="button" className="msg-media-loading" disabled={!!videoBusy[msg.id]} onClick={(e) => { e.stopPropagation(); handleLoadVideo(msg) }} style={{ padding: '22px 18px', borderRadius: 14, background: 'rgba(255,255,255,.1)' }}>
+                      {videoBusy[msg.id] ? '🔒 Unlocking video…' : `▶ Tap to play video (${Math.max(1, Math.round((msg.media.size || 0) / 1048576))} MB)`}
+                    </button>
                   )}
-                  {msg.type === 'audio' && (
+                  {!msg.viewOnce && msg.type === 'video' && !(msg.media && !msg.mediaURL && !videoUrls[msg.id]) && (
+                    <LazyVideo src={msg.mediaURL || videoUrls[msg.id]} className="msg-video" />
+                  )}
+                  {msg.type === 'audio' && msg.media && !msg.mediaURL && (
+                    <div className="msg-media-loading" style={{ padding: '14px 18px', opacity: .8 }}>🔒 Opening voice message…</div>
+                  )}
+                  {msg.type === 'audio' && !(msg.media && !msg.mediaURL) && (
                     <VoiceMessagePlayer mediaURL={msg.mediaURL} />
                   )}
                   {msg.type === 'sticker' && (

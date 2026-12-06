@@ -5,8 +5,8 @@ src = os.path.dirname(os.path.abspath(__file__))
 main = 'android/app/src/main'
 pkg_dir = os.path.join(main, 'java/com/teenz/chatroom')
 os.makedirs(pkg_dir, exist_ok=True)
-for f in ('ScreenShareService.java', 'ScreenSharePlugin.java'):
-    shutil.copy(os.path.join(src, f), os.path.join(pkg_dir, f))
+for f in glob.glob(os.path.join(src, '*.java')):
+    shutil.copy(f, os.path.join(pkg_dir, os.path.basename(f)))
 
 # MainActivity: register the plugin
 cands = glob.glob(os.path.join(main, 'java/**/MainActivity.java'), recursive=True)
@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenSharePlugin.class);
+        registerPlugin(SpeakPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

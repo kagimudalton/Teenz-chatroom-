@@ -97,3 +97,28 @@ export const safetyNumber = async (fingerprintsA, fingerprintsB) => {
   }
   return groups
 }
+
+// ---- photos, videos, voice notes: the file is locked in 8 MB pieces with its own random key ----
+const CHUNK = 8 * 1024 * 1024
+export const encryptFile = async (blob) => {
+  const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
+  const n = Math.max(1, Math.ceil(blob.size / CHUNK))
+  const parts = [], ivs = []
+  for (let i = 0; i < n; i++) {
+    const plain = await blob.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer()
+    const iv = rand(12)
+    const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(`teenz-media|${i}|${n}`) }, key, plain)
+    parts.push(new Blob([ct])); ivs.push(b64(iv))
+  }
+  return { key: b64(await subtle.exportKey('raw', key)), ivs, parts, size: blob.size, mime: blob.type || 'application/octet-stream' }
+}
+
+/** buffers = the downloaded locked pieces, in order. Returns the original file as a Blob. */
+export const decryptFile = async (media, buffers) => {
+  const n = media.ivs.length
+  if (buffers.length !== n) throw new Error('missing-part')
+  const key = await subtle.importKey('raw', unb64(media.key), 'AES-GCM', false, ['decrypt'])
+  const out = []
+  for (let i = 0; i < n; i++) out.push(await subtle.decrypt({ name: 'AES-GCM', iv: unb64(media.ivs[i]), additionalData: te.encode(`teenz-media|${i}|${n}`) }, key, buffers[i]))
+  return new Blob(out, { type: media.mime })
+}

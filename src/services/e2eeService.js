@@ -1,6 +1,7 @@
 import { collection, doc, getDoc, getDocs, setDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase.js'
 import * as C from './e2eeCore.js'
+import { uploadEncryptedBlob } from './cloudinaryService.js'
 
 // ---- this device's keys live in the browser's IndexedDB, never on our server ----
 const idb = () => new Promise((res, rej) => {
@@ -110,12 +111,51 @@ export const readPayload = async (msg, viewerUid) => {
   return C.decryptPayload({ enc: msg.enc, aad: `${msg.conversationId}|${msg.senderId}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, senderPublic })
 }
 
+// ---- private files ----
+const mediaUrls = new Map()   // message id -> blob: address we can show
+const mediaJobs = new Map()   // message id -> download in progress
+export const seedMedia = (id, url) => mediaUrls.set(id, url)
+
+/** Locks a file and uploads the scrambled pieces. Returns what the receiver needs to open it (kept inside the encrypted message). */
+export const encryptAndUploadFile = async (file, onProgress) => {
+  const f = await C.encryptFile(file)
+  const urls = []
+  for (let i = 0; i < f.parts.length; i++) {
+    urls.push(await uploadEncryptedBlob(f.parts[i], onProgress ? (r) => onProgress(Math.round(((i + r) / f.parts.length) * 100)) : null))
+  }
+  return { key: f.key, ivs: f.ivs, urls, size: f.size, mime: f.mime }
+}
+
+/** Downloads and unlocks a private file. Returns a blob: address for <img>, <video>, <audio>. */
+export const loadMedia = (msg) => {
+  const id = msg.id || msg.messageId
+  if (mediaUrls.has(id)) return Promise.resolve(mediaUrls.get(id))
+  if (mediaJobs.has(id)) return mediaJobs.get(id)
+  const job = (async () => {
+    const buffers = []
+    for (const u of msg.media.urls) {
+      const r = await fetch(u)
+      if (!r.ok) throw new Error('download-failed')
+      buffers.push(await r.arrayBuffer())
+    }
+    const blob = await C.decryptFile(msg.media, buffers)
+    const url = URL.createObjectURL(blob)
+    mediaUrls.set(id, url)
+    return url
+  })().finally(() => mediaJobs.delete(id))
+  mediaJobs.set(id, job)
+  return job
+}
+
 /** Turns a stored message into one the screen can show. Plain (older) messages pass through. */
 export const decryptMessage = async (msg, viewerUid) => {
   if (!msg.enc) return msg
   try {
     const p = await readPayload(msg, viewerUid)
-    return { ...msg, text: p.text, replyTo: msg.replyTo ? { ...msg.replyTo, text: p.replyText ?? null } : null, encrypted: true }
+    const out = { ...msg, text: p.text ?? null, replyTo: msg.replyTo ? { ...msg.replyTo, text: p.replyText ?? null } : null, encrypted: true }
+    if (p.stickerId) out.stickerId = p.stickerId
+    if (p.media) { out.media = p.media; out.mediaURL = mediaUrls.get(msg.id) || null }
+    return out
   } catch {
     return { ...msg, text: "🔒 This message can't be opened on this device", encrypted: true, undecryptable: true }
   }

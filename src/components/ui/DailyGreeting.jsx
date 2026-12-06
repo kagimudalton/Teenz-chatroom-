@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react'
 import { getGreeting, isGreetingEnabled } from '../../services/holidayService.js'
+import { getNativePlugin, isNativeApp } from '../../utils/platform.js'
 
 /** Speaks a phrase. Waits for the phone's voices to load first (Android loads them late). Returns false if there is no voice engine. */
-export const speak = (text) => {
+export const speak = async (text) => {
+  // Android app: use the phone's own voice engine
+  if (isNativeApp()) {
+    try {
+      const P = getNativePlugin('Speak')
+      if (P) { await P.speak({ text: text.replace(/[^\p{L}\p{N}\s,.!?'-]/gu, '') }); return true }
+    } catch { /* fall back to the web voice below */ }
+  }
   try {
     const synth = window.speechSynthesis
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return false

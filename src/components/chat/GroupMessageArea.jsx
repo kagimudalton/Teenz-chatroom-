@@ -48,13 +48,13 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
 
   useEffect(() => {
     if (!group?.id) return
-    const unsubscribe = subscribeToGroupMessages(group.id, (msgs) => {
+    const unsubscribe = subscribeToGroupMessages(group.id, user?.uid, (msgs) => {
       setMessages(msgs)
       setLoading(false)
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
     })
     return () => unsubscribe()
-  }, [group?.id])
+  }, [group?.id, user?.uid])
 
   useEffect(() => {
     if (!group?.id || !user?.uid) return

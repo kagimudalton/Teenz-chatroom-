@@ -126,7 +126,9 @@ export const setGroupDisappearingDuration = async (groupId, durationMs) => {
   await updateDoc(doc(db, 'groups', groupId), { disappearingDuration: durationMs })
 }
 
-export const subscribeToGroupMessages = (groupId, viewerId, callback) => {
+export const subscribeToGroupMessages = (groupId, viewerOrCallback, maybeCallback) => {
+  const callback = typeof viewerOrCallback === 'function' ? viewerOrCallback : maybeCallback
+  const viewerId = typeof viewerOrCallback === 'function' ? null : viewerOrCallback
   const q = query(
     collection(db, 'groups', groupId, 'messages'),
     orderBy('createdAt', 'asc')
@@ -136,8 +138,11 @@ export const subscribeToGroupMessages = (groupId, viewerId, callback) => {
     const messages = snap.docs
       .map(d => ({ ...d.data(), id: d.id }))
       .filter((msg) => !msg.expiresAt || msg.expiresAt > now)
-      .filter((msg) => !(msg.deletedFor || []).includes(viewerId))
-    callback(messages)
+      .filter((msg) => !viewerId || !(msg.deletedFor || []).includes(viewerId))
+    callback?.(messages)
+  }, (err) => {
+    console.warn('Group messages listener error:', err)
+    callback?.([])
   })
 }
 

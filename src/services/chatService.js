@@ -3,7 +3,7 @@ import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
-import { encryptForPeer, decryptMessage, readPayload, PEER_NO_E2EE } from './e2eeService.js'
+import { encryptForPeer, decryptMessage, readPayload, PEER_NO_E2EE, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
 import { generateConversationId } from '../utils/helpers.js'
 
 export const logCallMessage = async (conversationId, callerId, receiverId, callType, callStatus, durationSeconds = null) => {
@@ -98,6 +98,16 @@ export const getOrCreateRequestConversation = async (uid1, uid2) => {
 export const acceptRequest = (conversationId) => updateDoc(doc(db, 'conversations', conversationId), { pending: false })
 export const declineRequest = (conversationId) => deleteDoc(doc(db, 'conversations', conversationId))
 
+const lockOrExplain = async (conversationId, senderId, receiverId, payload) => {
+  try {
+    return await encryptForPeer(conversationId, senderId, receiverId, payload)
+  } catch (e) {
+    if (e.message === PEER_NO_E2EE) throw new Error('This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.')
+    if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
+    throw new Error('Could not encrypt this message, so it was not sent.')
+  }
+}
+
 export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null) => {
   if (!text.trim()) throw new Error('Message cannot be empty.')
   if (text.length > 2000) throw new Error('Message too long.')
@@ -113,13 +123,23 @@ export const sendTextMessage = async (conversationId, senderId, receiverId, text
   return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: null, enc, mediaURL: null, replyTo: buildReplyTo(replyingTo, true), disappearingDuration })
 }
 
+const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
+
 export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null, viewOnce = false) => {
-  const mediaURL = await uploadToCloudinary(file, type, onProgress)
-  return sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL, replyTo: buildReplyTo(replyingTo), disappearingDuration, viewOnce: !!viewOnce && (type === 'image' || type === 'video') })
+  if (file.size > (MAX_BYTES[type] || MAX_BYTES.image)) throw new Error(`This ${type} is too big for a private chat (limit ${Math.round((MAX_BYTES[type] || MAX_BYTES.image) / 1048576)} MB).`)
+  await lockOrExplain(conversationId, senderId, receiverId, { check: 1 }) // fail early, before uploading anything
+  let media
+  try { media = await encryptAndUploadFile(file, onProgress) }
+  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : 'Could not upload the private file. Check your connection and try again.') }
+  const enc = await lockOrExplain(conversationId, senderId, receiverId, { media, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
+  const sent = await sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL: null, enc, replyTo: buildReplyTo(replyingTo, true), disappearingDuration, viewOnce: !!viewOnce && (type === 'image' || type === 'video') })
+  if (!viewOnce) { try { seedMedia(sent.messageId, URL.createObjectURL(file)) } catch { /* ignore */ } }
+  return sent
 }
 
 export const sendStickerMessage = async (conversationId, senderId, receiverId, stickerId, disappearingDuration = null) => {
-  return sendMessage(conversationId, { senderId, receiverId, type: 'sticker', text: null, mediaURL: null, stickerId, disappearingDuration })
+  const enc = await lockOrExplain(conversationId, senderId, receiverId, { stickerId })
+  return sendMessage(conversationId, { senderId, receiverId, type: 'sticker', text: null, mediaURL: null, enc, stickerId: null, disappearingDuration })
 }
 
 const buildReplyTo = (originalMsg, hideText = false) => {
@@ -147,7 +167,7 @@ const sendMessage = async (conversationId, messageData) => {
     if (cur.requestFrom === messageData.senderId) requestUpdate.requestSent = true
     else requestUpdate.pending = false
   }
-  batch.update(convRef, { ...requestUpdate, lastMessage: { enc: messageData.enc || null, text: messageData.enc ? '🔒 Message' : messageData.type === 'text' ? messageData.text : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
+  batch.update(convRef, { ...requestUpdate, lastMessage: { enc: messageData.type === 'text' ? (messageData.enc || null) : null, text: messageData.type === 'text' ? (messageData.enc ? '🔒 Message' : messageData.text) : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   await batch.commit()
   logEvent('message_sent', { type: messageData.type })
   if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.enc ? undefined : messageData.text })
@@ -156,7 +176,7 @@ const sendMessage = async (conversationId, messageData) => {
 
 // Receiver opened a view-once message: mark it and wipe the media link so it can't be opened again.
 export const openViewOnceMessage = async (conversationId, messageId) => {
-  await updateDoc(doc(db, 'conversations', conversationId, 'messages', messageId), { viewOnceOpened: true, mediaURL: null })
+  await updateDoc(doc(db, 'conversations', conversationId, 'messages', messageId), { viewOnceOpened: true, mediaURL: null, enc: null })
 }
 
 export const markMessagesAsDelivered = async (conversationId, currentUserId) => {
@@ -197,7 +217,17 @@ export const subscribeToMessages = (conversationId, viewerId, callback, messageL
       .filter((msg) => !msg.expiresAt || msg.expiresAt > now)
       .filter((msg) => !(msg.deletedFor || []).includes(viewerId))
     const messages = await Promise.all(raw.map((m) => decryptMessage(m, viewerId)))
-    if (mine === seq) callback(messages)
+    if (mine !== seq) return
+    let current = messages
+    callback(current)
+    // private photos and voice notes download and unlock in the background; videos wait until you tap them
+    messages.filter((m) => m.media && !m.mediaURL && !m.viewOnce && (m.type === 'image' || m.type === 'audio')).forEach((m) => {
+      loadMedia(m).then((url) => {
+        if (mine !== seq) return
+        current = current.map((x) => (x.id === m.id ? { ...x, mediaURL: url } : x))
+        callback(current)
+      }).catch(() => {})
+    })
   }, (err) => { console.warn('Messages listener error:', err) })
 }
 
@@ -299,16 +329,16 @@ export const addReaction = async (conversationId, messageId, userId, emoji) => {
 }
 
 export const forwardMessage = async (conversationId, senderId, receiverId, originalMsg) => {
-  const text = originalMsg.type === 'text' ? originalMsg.text : null
-  const mediaURL = originalMsg.mediaURL || null
-  return sendMessage(conversationId, {
-    senderId,
-    receiverId,
-    type: originalMsg.type,
-    text,
-    mediaURL,
-    forwarded: true,
-  })
+  if (originalMsg.type === 'text') return sendTextMessage(conversationId, senderId, receiverId, originalMsg.text || '')
+  if (originalMsg.type === 'sticker') return sendStickerMessage(conversationId, senderId, receiverId, originalMsg.stickerId)
+  if (originalMsg.type === 'image' || originalMsg.type === 'video' || originalMsg.type === 'audio') {
+    const url = originalMsg.mediaURL || (originalMsg.media ? await loadMedia(originalMsg) : null)
+    if (!url) throw new Error('This file is not available to forward.')
+    const blob = await (await fetch(url)).blob()
+    const file = new File([blob], `forwarded_${Date.now()}`, { type: originalMsg.media?.mime || blob.type })
+    return sendMediaMessage(conversationId, senderId, receiverId, file, originalMsg.type)
+  }
+  throw new Error('This kind of message cannot be forwarded.')
 }
 
 export const setTypingStatus = async (conversationId, userId, isTyping) => {

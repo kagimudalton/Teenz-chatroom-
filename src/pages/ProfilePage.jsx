@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { registerUsername, releaseUsername } from '../services/contactsService.js'
+import { registerUsername, releaseUsername, lookupUserByUsername } from '../services/contactsService.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { doc, updateDoc } from 'firebase/firestore'
 import { db } from '../services/firebase.js'
@@ -38,19 +38,24 @@ const ProfilePage = ({ onClose }) => {
     setSaving(true)
     try {
       const oldName = userProfile?.username
+      const newName = username.trim()
+      // claim the name first: if somebody else already has it, nothing else changes
+      const taken = await lookupUserByUsername(newName, user.uid)
+      if (taken) { toast.error('That username is already taken'); setSaving(false); return }
+      await registerUsername(user.uid, newName)
       await updateDoc(doc(db, 'users', user.uid), {
-        username: username.trim(),
+        username: newName,
         bio: bio.trim(),
         showLastSeen,
       })
-      await updateProfile(auth.currentUser, { displayName: username.trim() })
-      if (oldName && oldName.trim().toLowerCase() !== username.trim().toLowerCase()) await releaseUsername(oldName)
-      await registerUsername(user.uid, username.trim())
+      await updateProfile(auth.currentUser, { displayName: newName })
+      if (oldName && oldName.trim().toLowerCase() !== newName.toLowerCase()) await releaseUsername(oldName)
       await refreshProfile()
       toast.success('Profile updated! ✅')
       onClose()
     } catch (err) {
-      toast.error('Failed to save profile')
+      console.warn('Profile save failed', err)
+      toast.error(err?.code === 'permission-denied' ? 'The database refused this. Publish the latest firestore.rules in Firebase, then try again.' : 'Failed to save profile')
     } finally {
       setSaving(false)
     }
@@ -168,7 +173,7 @@ const ProfilePage = ({ onClose }) => {
               <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
               Daily greeting (holidays, weekends, new week and month)
             </label>
-            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={() => { if (!speak('Ho ho ho! Merry Christmas from Teenz!')) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Hear a voice greeting</button>
+            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Teenz!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Hear a voice greeting</button>
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
                 try {

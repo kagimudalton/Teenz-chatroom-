@@ -23,6 +23,24 @@ export const uploadToCloudinary = async (file, type, onProgress = null) => {
   })
 }
 
+/** Uploads an already-locked piece of a private file. Cloudinary only ever stores scrambled bytes. */
+export const uploadEncryptedBlob = (blob, onProgress = null) => new Promise((resolve, reject) => {
+  const formData = new FormData()
+  formData.append('file', blob, 'private.bin')
+  formData.append('upload_preset', UPLOAD_PRESET)
+  formData.append('folder', 'teenz_chatroom/private')
+  const xhr = new XMLHttpRequest()
+  xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/raw/upload`)
+  xhr.upload.onprogress = (e) => { if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total) }
+  xhr.onload = () => {
+    let j = {}; try { j = JSON.parse(xhr.responseText) } catch { /* ignore */ }
+    if (xhr.status === 200 && j.secure_url) resolve(j.secure_url)
+    else reject(new Error(j.error?.message || 'Upload failed'))
+  }
+  xhr.onerror = () => reject(new Error('Network error'))
+  xhr.send(formData)
+})
+
 export const uploadAvatar = async (file) => {
   if (file.size > 10 * 1024 * 1024) throw new Error('Profile photo must be under 10MB')
   const formData = new FormData()
