@@ -13,7 +13,7 @@ const E2EESetup = () => {
   useEffect(() => {
     if (!user) return
     let alive = true
-    initE2EE(user.uid).then((r) => { if (alive && r.status === 'restore-available') setNeedRestore(true) }).catch((e) => console.warn('E2EE init failed', e))
+    initE2EE(user.uid).then((r) => { if (alive && r.status === 'restore-available') setNeedRestore(true) }).catch((e) => { console.warn('E2EE init failed', e); toast.error(`Private chats could not start on this phone (${e?.code || e?.message || 'unknown'}). Others may not be able to message you privately. Tell the app admin.`, { id: 'e2ee-init', duration: 12000 }) })
     return () => { alive = false }
   }, [user])
 

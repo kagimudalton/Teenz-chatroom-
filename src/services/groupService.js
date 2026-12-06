@@ -2,23 +2,15 @@ import { notifyPush } from './pushService.js'
 import { collection, doc, addDoc, getDoc, getDocs, updateDoc, query, where, orderBy, onSnapshot, serverTimestamp, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
-import { encryptForGroup, decryptMessage, readPayload, GROUP_NO_E2EE, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
+import { encryptForGroup, decryptMessage, readPayload, ENC_STUB, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
 
 const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
 
 // Private groups are end-to-end encrypted. Public rooms (isPublic) are open to everyone, so they stay readable and are labelled as such.
 const lockForGroup = async (groupId, senderId, members, payload) => {
   try {
-    return await encryptForGroup(groupId, senderId, members, payload)
+    return await encryptForGroup(groupId, senderId, members, payload) // { enc, missing }
   } catch (e) {
-    if (e.message === GROUP_NO_E2EE) {
-      let names = ''
-      try {
-        const profiles = await getMemberProfiles(e.missing.slice(0, 3))
-        names = profiles.map((p) => p.username || 'someone').join(', ') + (e.missing.length > 3 ? ` and ${e.missing.length - 3} more` : '')
-      } catch { names = `${e.missing.length} member(s)` }
-      throw new Error(`${names} need the latest version of Teenz to receive private group messages. Ask them to update the app so the group stays private and encrypted.`)
-    }
     if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
     throw new Error('Could not encrypt this message, so it was not sent.')
   }
@@ -61,9 +53,10 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
   const expiresAt = disappearingDuration ? Date.now() + disappearingDuration : null
 
   let enc = null
+  let missing = []
   if (!isPublic) {
     const payload = type === 'sticker' ? { stickerId } : (type === 'image' || type === 'video' || type === 'audio') ? { media: extra.media } : { text }
-    enc = await lockForGroup(groupId, senderId, members, payload)
+    ;({ enc, missing } = await lockForGroup(groupId, senderId, members, payload))
   }
 
   const message = {
@@ -72,7 +65,7 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
     senderId,
     senderName,
     type,
-    text: enc ? null : text,
+    text: enc ? (type === 'text' ? ENC_STUB : null) : text,
     mediaURL: enc ? null : mediaURL,
     stickerId: enc ? null : stickerId,
     ...(enc ? { enc } : {}),
@@ -90,7 +83,7 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
 
   // the chat list shows the newest text; for private groups that is a locked copy this phone opens itself
   const lastMessage = enc
-    ? { type, senderId, senderName, ...(type === 'text' && Object.keys(enc.keys).length <= 60 ? { enc } : {}) }
+    ? { type, senderId, senderName, text: type === 'text' ? '🔒 New message' : `📎 ${type}`, ...(type === 'text' && Object.keys(enc.keys).length <= 60 ? { enc } : {}) }
     : { text: type === 'text' ? text : `📎 ${type}`, type, senderId, senderName }
 
   batch.set(msgRef, message)
@@ -98,7 +91,7 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
 
   await batch.commit()
   notifyPush({ type: 'group', groupId, kind: type, text: enc ? undefined : text })
-  return message
+  return { ...message, _missing: missing } // _missing is not stored: how many members could not read it yet
 }
 
 export const sendGroupMediaMessage = async (groupId, senderId, senderName, file, type, disappearingDuration = null) => {

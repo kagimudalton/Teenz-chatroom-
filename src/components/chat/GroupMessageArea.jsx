@@ -40,6 +40,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [videoUrls, setVideoUrls] = useState({})
   const [videoBusy, setVideoBusy] = useState({})
   const isPrivate = group.isPublic !== true
+  const warnMissing = (res) => { const n = res?._missing?.length || 0; if (n) toast(`${n} member${n > 1 ? 's' : ''} have not updated Teenz yet and cannot read this until they do.`, { icon: '🔒', id: 'grp-missing' }) }
   const handleLoadVideo = async (msg) => {
     setVideoBusy((b) => ({ ...b, [msg.id]: true }))
     try { const url = await loadMedia(msg); setVideoUrls((v) => ({ ...v, [msg.id]: url })) }
@@ -89,7 +90,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     setTextSelection({ start: 0, end: 0 })
     setGroupTypingStatus(group.id, user.uid, false).catch(() => {})
     try {
-      await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', msgText, 'text', null, null, group.disappearingDuration)
+      warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', msgText, 'text', null, null, group.disappearingDuration))
     } catch (err) {
       toast.error(err.message)
       setText(msgText)
@@ -153,7 +154,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           return
         }
       }
-      await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, type, group.disappearingDuration)
+      warnMissing(await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, type, group.disappearingDuration))
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -164,7 +165,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const handleStickerSelect = async (stickerId) => {
     setShowStickers(false)
     try {
-      await sendGroupStickerMessage(group.id, user.uid, userProfile?.username || 'User', stickerId, group.disappearingDuration)
+      warnMissing(await sendGroupStickerMessage(group.id, user.uid, userProfile?.username || 'User', stickerId, group.disappearingDuration))
     } catch (err) {
       toast.error(err.message)
     }
@@ -175,7 +176,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     setSending(true)
     setShowRecorder(false)
     try {
-      await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, 'audio', group.disappearingDuration)
+      warnMissing(await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, 'audio', group.disappearingDuration))
     } catch (err) {
       toast.error(err.message)
     } finally {

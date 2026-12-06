@@ -29,7 +29,7 @@ import MessageTicks from '../ui/MessageTicks.jsx'
 import ScheduleModal from './ScheduleModal.jsx'
 import RequestBar from './RequestBar.jsx'
 import SafetyNumber from './SafetyNumber.jsx'
-import { peerDevicesChanged, loadMedia } from '../../services/e2eeService.js'
+import { peerDevicesChanged, loadMedia, peerHasKeys, plainFallbackAllowed } from '../../services/e2eeService.js'
 import { translateText } from '../../services/translateService.js'
 
 const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
@@ -71,6 +71,19 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     try { const url = await loadMedia(msg); setVideoUrls((v) => ({ ...v, [msg.id]: url })) }
     catch { toast.error('Could not load this video') }
     finally { setVideoBusy((b) => ({ ...b, [msg.id]: false })) }
+  }
+  const [peerOld, setPeerOld] = useState(false)
+  useEffect(() => {
+    if (!otherUser?.uid) return
+    let alive = true
+    peerHasKeys(otherUser.uid).then((ok) => { if (alive) setPeerOld(!ok) }).catch(() => {})
+    return () => { alive = false }
+  }, [otherUser?.uid, messages.length])
+  const shareUpdate = async () => {
+    const url = 'https://github.com/kagimudalton/Teenz-chatroom-/releases/tag/latest'
+    const text = 'Update Teenz Chat so our chats are private and end-to-end encrypted:'
+    try { if (navigator.share) { await navigator.share({ text, url }); return } } catch { return }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast.success('Update link copied. Send it to them.') } catch { toast(url) }
   }
   useEffect(() => {
     if (!otherUser?.uid) return
@@ -628,6 +641,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                     </>
                   )}
                   <div className="msg-meta">
+                    {msg.unencrypted && <span className="msg-warn" title="Sent without encryption">⚠</span>}
                     <span className="msg-time">{formatTime(msg.createdAt)}</span>
                     {msg.senderId === user.uid && (
                       <span className={`msg-status ${msg.status}`}><MessageTicks status={msg.status} /></span>
@@ -693,6 +707,13 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       )}
 
       <QuickReplies open={showQuick} onClose={() => setShowQuick(false)} onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
+
+      {peerOld && (
+        <div className="old-app-banner">
+          <span>{plainFallbackAllowed() ? `⚠ ${nameOf(otherUser)} has not updated Teenz yet, so messages to them are NOT encrypted.` : `🔒 ${nameOf(otherUser)} has not updated Teenz yet and cannot receive messages until they do.`}</span>
+          <button type="button" onClick={shareUpdate}>Send update link</button>
+        </div>
+      )}
 
       <RequestBar conv={conv} myUid={user.uid} otherName={nameOf(otherUser)} otherUid={otherUser.uid} onGone={onExitChat} refreshProfile={refreshProfile} />
 

@@ -92,6 +92,14 @@ const getDevicePublic = async (uid, deviceId) => {
 
 export const PEER_NO_E2EE = 'PEER_NO_E2EE'
 
+// Roll-out window: until this date, a message to someone who has not updated yet is sent WITHOUT encryption and is clearly marked.
+// After it, such messages are blocked again (the strict rule). Change this one date to end the window sooner or later.
+export const PLAIN_FALLBACK_UNTIL = Date.UTC(2026, 11, 20)
+export const plainFallbackAllowed = () => Date.now() < PLAIN_FALLBACK_UNTIL
+// What an old version of the app shows in place of a private message it cannot open (new versions ignore it)
+export const ENC_STUB = '🔒 Private message. Update the Teenz app to read it.'
+export const peerHasKeys = async (uid) => (await getDevices(uid)).length > 0
+
 /** Lock a payload for the other person and for all of my own devices. */
 export const encryptForPeer = async (conversationId, myUid, peerUid, payload) => {
   const me = await getLocal(myUid)
@@ -106,18 +114,18 @@ export const encryptForPeer = async (conversationId, myUid, peerUid, payload) =>
 
 export const GROUP_NO_E2EE = 'GROUP_NO_E2EE'
 
-/** Lock a payload for every device of every group member. Throws GROUP_NO_E2EE (with .missing = [uids]) if someone has not updated yet. */
+/** Lock a payload for every device of every group member. Returns { enc, missing } where missing = members who have not updated yet (they see an 'update the app' note). */
 export const encryptForGroup = async (groupId, myUid, memberUids, payload) => {
   const me = await getLocal(myUid)
   if (!me) throw new Error('SELF_NOT_READY')
   const ids = [...new Set([...memberUids, myUid])]
   const lists = await Promise.all(ids.map((u) => getDevices(u)))
-  const missing = ids.filter((u, i) => u !== myUid && !lists[i].length)
-  if (missing.length) { const e = new Error(GROUP_NO_E2EE); e.missing = missing; throw e }
+  const missing = ids.filter((u, i) => u !== myUid && !lists[i].length) // members who have not updated: they cannot read it yet
   const targets = new Map()
   lists.flat().forEach((d) => targets.set(d.deviceId, d))
   targets.set(me.deviceId, { deviceId: me.deviceId, publicKey: me.publicJwk })
-  return C.encryptPayload({ payload, aad: `${groupId}|${myUid}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, targets: [...targets.values()] })
+  const enc = await C.encryptPayload({ payload, aad: `${groupId}|${myUid}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, targets: [...targets.values()] })
+  return { enc, missing }
 }
 
 export const readPayload = async (msg, viewerUid) => {

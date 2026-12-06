@@ -3,7 +3,7 @@ import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
-import { encryptForPeer, decryptMessage, readPayload, PEER_NO_E2EE, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
+import { encryptForPeer, decryptMessage, readPayload, PEER_NO_E2EE, plainFallbackAllowed, ENC_STUB, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
 import { generateConversationId } from '../utils/helpers.js'
 
 export const logCallMessage = async (conversationId, callerId, receiverId, callType, callStatus, durationSeconds = null) => {
@@ -98,11 +98,15 @@ export const getOrCreateRequestConversation = async (uid1, uid2) => {
 export const acceptRequest = (conversationId) => updateDoc(doc(db, 'conversations', conversationId), { pending: false })
 export const declineRequest = (conversationId) => deleteDoc(doc(db, 'conversations', conversationId))
 
-const lockOrExplain = async (conversationId, senderId, receiverId, payload) => {
+const UPDATE_MSG = 'This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.'
+
+// Locks a payload for the other person. Returns null when they have not updated yet AND the roll-out window is open
+// (the caller then sends it unencrypted and marks it). Otherwise throws a plain-language error.
+const tryLock = async (conversationId, senderId, receiverId, payload) => {
   try {
     return await encryptForPeer(conversationId, senderId, receiverId, payload)
   } catch (e) {
-    if (e.message === PEER_NO_E2EE) throw new Error('This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.')
+    if (e.message === PEER_NO_E2EE) { if (plainFallbackAllowed()) return null; throw new Error(UPDATE_MSG) }
     if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
     throw new Error('Could not encrypt this message, so it was not sent.')
   }
@@ -111,34 +115,35 @@ const lockOrExplain = async (conversationId, senderId, receiverId, payload) => {
 export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null) => {
   if (!text.trim()) throw new Error('Message cannot be empty.')
   if (text.length > 2000) throw new Error('Message too long.')
-  const payload = { text: text.trim(), replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null }
-  let enc
-  try {
-    enc = await encryptForPeer(conversationId, senderId, receiverId, payload)
-  } catch (e) {
-    if (e.message === PEER_NO_E2EE) throw new Error('This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.')
-    if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
-    throw new Error('Could not encrypt this message, so it was not sent.')
-  }
+  const clean = text.trim()
+  const enc = await tryLock(conversationId, senderId, receiverId, { text: clean, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
+  if (!enc) return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: clean, enc: null, unencrypted: true, mediaURL: null, replyTo: buildReplyTo(replyingTo), disappearingDuration })
   return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: null, enc, mediaURL: null, replyTo: buildReplyTo(replyingTo, true), disappearingDuration })
 }
 
 const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
 
 export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null, viewOnce = false) => {
+  const vo = !!viewOnce && (type === 'image' || type === 'video')
+  const preflight = await tryLock(conversationId, senderId, receiverId, { check: 1 }) // fail early, before uploading anything
+  if (!preflight) {
+    // the other person has not updated yet: send it the old way, clearly marked as not private
+    const mediaURL = await uploadToCloudinary(file, type, onProgress)
+    return sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL, enc: null, unencrypted: true, replyTo: buildReplyTo(replyingTo), disappearingDuration, viewOnce: vo })
+  }
   if (file.size > (MAX_BYTES[type] || MAX_BYTES.image)) throw new Error(`This ${type} is too big for a private chat (limit ${Math.round((MAX_BYTES[type] || MAX_BYTES.image) / 1048576)} MB).`)
-  await lockOrExplain(conversationId, senderId, receiverId, { check: 1 }) // fail early, before uploading anything
   let media
   try { media = await encryptAndUploadFile(file, onProgress) }
   catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : 'Could not upload the private file. Check your connection and try again.') }
-  const enc = await lockOrExplain(conversationId, senderId, receiverId, { media, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
-  const sent = await sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL: null, enc, replyTo: buildReplyTo(replyingTo, true), disappearingDuration, viewOnce: !!viewOnce && (type === 'image' || type === 'video') })
+  const enc = await tryLock(conversationId, senderId, receiverId, { media, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
+  const sent = await sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL: null, enc, replyTo: buildReplyTo(replyingTo, true), disappearingDuration, viewOnce: vo })
   if (!viewOnce) { try { seedMedia(sent.messageId, URL.createObjectURL(file)) } catch { /* ignore */ } }
   return sent
 }
 
 export const sendStickerMessage = async (conversationId, senderId, receiverId, stickerId, disappearingDuration = null) => {
-  const enc = await lockOrExplain(conversationId, senderId, receiverId, { stickerId })
+  const enc = await tryLock(conversationId, senderId, receiverId, { stickerId })
+  if (!enc) return sendMessage(conversationId, { senderId, receiverId, type: 'sticker', text: null, mediaURL: null, enc: null, unencrypted: true, stickerId, disappearingDuration })
   return sendMessage(conversationId, { senderId, receiverId, type: 'sticker', text: null, mediaURL: null, enc, stickerId: null, disappearingDuration })
 }
 
@@ -157,7 +162,7 @@ const sendMessage = async (conversationId, messageData) => {
   const messagesRef = collection(db, 'conversations', conversationId, 'messages')
   const msgRef = doc(messagesRef)
   const expiresAt = messageData.disappearingDuration ? Date.now() + messageData.disappearingDuration : null
-  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.text, mediaURL: messageData.mediaURL, enc: messageData.enc || null, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
+  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.enc && messageData.type === 'text' ? ENC_STUB : messageData.text, mediaURL: messageData.mediaURL, enc: messageData.enc || null, unencrypted: !!messageData.unencrypted, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
   batch.set(msgRef, message)
   const convRef = doc(db, 'conversations', conversationId)
   // message requests: the requester gets ONE message until accepted; a reply from the other person accepts it
@@ -306,7 +311,7 @@ export const editMessage = async (conversationId, messageId, newText, createdAt 
   if (cur.enc) {
     const old = await readPayload({ ...cur, conversationId }, cur.senderId)
     const enc = await encryptForPeer(conversationId, cur.senderId, cur.receiverId, { text: newText, replyText: old.replyText ?? null })
-    await updateDoc(msgRef, { enc, text: null, edited: true, editedAt: serverTimestamp() })
+    await updateDoc(msgRef, { enc, text: ENC_STUB, edited: true, editedAt: serverTimestamp() })
     return
   }
   await updateDoc(msgRef, { text: newText, edited: true, editedAt: serverTimestamp() })
