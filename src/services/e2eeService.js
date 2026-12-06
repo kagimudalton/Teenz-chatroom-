@@ -104,11 +104,27 @@ export const encryptForPeer = async (conversationId, myUid, peerUid, payload) =>
   return C.encryptPayload({ payload, aad: `${conversationId}|${myUid}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, targets: [...targets.values()] })
 }
 
+export const GROUP_NO_E2EE = 'GROUP_NO_E2EE'
+
+/** Lock a payload for every device of every group member. Throws GROUP_NO_E2EE (with .missing = [uids]) if someone has not updated yet. */
+export const encryptForGroup = async (groupId, myUid, memberUids, payload) => {
+  const me = await getLocal(myUid)
+  if (!me) throw new Error('SELF_NOT_READY')
+  const ids = [...new Set([...memberUids, myUid])]
+  const lists = await Promise.all(ids.map((u) => getDevices(u)))
+  const missing = ids.filter((u, i) => u !== myUid && !lists[i].length)
+  if (missing.length) { const e = new Error(GROUP_NO_E2EE); e.missing = missing; throw e }
+  const targets = new Map()
+  lists.flat().forEach((d) => targets.set(d.deviceId, d))
+  targets.set(me.deviceId, { deviceId: me.deviceId, publicKey: me.publicJwk })
+  return C.encryptPayload({ payload, aad: `${groupId}|${myUid}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, targets: [...targets.values()] })
+}
+
 export const readPayload = async (msg, viewerUid) => {
   const me = await getLocal(viewerUid)
   if (!me) throw new Error('SELF_NOT_READY')
   const senderPublic = msg.enc.from === me.deviceId ? me.publicJwk : await getDevicePublic(msg.senderId, msg.enc.from)
-  return C.decryptPayload({ enc: msg.enc, aad: `${msg.conversationId}|${msg.senderId}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, senderPublic })
+  return C.decryptPayload({ enc: msg.enc, aad: `${msg.conversationId || msg.groupId}|${msg.senderId}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, senderPublic })
 }
 
 // ---- private files ----

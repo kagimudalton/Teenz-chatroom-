@@ -17,6 +17,7 @@ import AudioRecorder from './AudioRecorder.jsx'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
 import QuickReplies from './QuickReplies.jsx'
 import MediaPreview from './MediaPreview.jsx'
+import { loadMedia } from '../../services/e2eeService.js'
 import toast from 'react-hot-toast'
 
 const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPinSet, onToggleLock }) => {
@@ -36,6 +37,15 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [showGroupInfo, setShowGroupInfo] = useState(false)
   const [showRecorder, setShowRecorder] = useState(false)
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
+  const [videoUrls, setVideoUrls] = useState({})
+  const [videoBusy, setVideoBusy] = useState({})
+  const isPrivate = group.isPublic !== true
+  const handleLoadVideo = async (msg) => {
+    setVideoBusy((b) => ({ ...b, [msg.id]: true }))
+    try { const url = await loadMedia(msg); setVideoUrls((v) => ({ ...v, [msg.id]: url })) }
+    catch { toast.error('Could not load this video') }
+    finally { setVideoBusy((b) => ({ ...b, [msg.id]: false })) }
+  }
   const bottomRef = useRef(null)
   const messagesContainerRef = useRef(null)
   const { wallpaper } = useWallpaper(group.id)
@@ -212,7 +222,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           </div>
           <div>
             <div className="msg-header-name">{group.name}</div>
-            <div className="msg-header-status">{othersTyping ? '✍️ typing...' : `${group.members?.length} members`}</div>
+            <div className="msg-header-status">{othersTyping ? '✍️ typing...' : isPrivate ? `🔒 ${group.members?.length} members · private` : '🌐 Public room · not private'}</div>
           </div>
         </div>
         <div className="msg-header-actions">
@@ -248,6 +258,9 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
 
       {/* Messages */}
       <div ref={messagesContainerRef} className="messages-container">
+        <div className="e2ee-note" style={{ textAlign: 'center', fontSize: '.78rem', opacity: .75, padding: '8px 14px', margin: '6px auto 2px', maxWidth: 420 }}>
+          {isPrivate ? '🔒 Messages in this group are end-to-end encrypted. Only members can read them, not even Teenz.' : '🌐 This is a public room. Anyone can join and read it, so do not share private things here.'}
+        </div>
         {loading ? <div className="messages-loading">Loading…</div>
           : messages.length === 0 ? <div className="messages-empty"><p>No messages yet!</p><p>Say hi to the group 👋</p></div>
           : groupedMessages.map((group) => (
@@ -260,9 +273,16 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
                     <div className={`msg-bubble ${isMine ? 'mine' : 'theirs'} ${msg.type}`}>
                       {!isMine && <div className="group-msg-sender">{msg.senderName}</div>}
                       {msg.type === 'text' && <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}><FormattedText text={msg.text} /></p>}
-                      {msg.type === 'image' && <img src={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
-                      {msg.type === 'video' && <LazyVideo src={msg.mediaURL} className="msg-video" />}
-                      {msg.type === 'audio' && <VoiceMessagePlayer mediaURL={msg.mediaURL} />}
+                      {msg.type === 'image' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>}
+                      {msg.type === 'image' && !(msg.media && !msg.mediaURL) && <img src={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
+                      {msg.type === 'video' && msg.media && !msg.mediaURL && !videoUrls[msg.id] && (
+                        <button type="button" className="msg-media-loading" disabled={!!videoBusy[msg.id]} onClick={(e) => { e.stopPropagation(); handleLoadVideo(msg) }} style={{ padding: '22px 18px', borderRadius: 14, background: 'rgba(255,255,255,.1)' }}>
+                          {videoBusy[msg.id] ? '🔒 Unlocking video…' : `▶ Tap to play video (${Math.max(1, Math.round((msg.media.size || 0) / 1048576))} MB)`}
+                        </button>
+                      )}
+                      {msg.type === 'video' && !(msg.media && !msg.mediaURL && !videoUrls[msg.id]) && <LazyVideo src={msg.mediaURL || videoUrls[msg.id]} className="msg-video" />}
+                      {msg.type === 'audio' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '14px 18px', opacity: .8 }}>🔒 Opening voice message…</div>}
+                      {msg.type === 'audio' && !(msg.media && !msg.mediaURL) && <VoiceMessagePlayer mediaURL={msg.mediaURL} />}
                       {msg.type === 'sticker' && (
                         <div className="msg-sticker">
                           <span className={`sticker-display ${getStickerById(msg.stickerId).animClass}`}>

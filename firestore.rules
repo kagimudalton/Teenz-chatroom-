@@ -83,8 +83,15 @@ service cloud.firestore {
       allow update: if request.auth != null && (request.auth.uid in resource.data.members
         || (resource.data.get('isPublic', false) == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'unreadCount'])));
       allow delete: if request.auth != null && request.auth.uid in resource.data.members;
+      // only members can read or write a group's messages; anyone signed in can use a public room. You can only send as yourself.
       match /messages/{msgId} {
-        allow read, write: if request.auth != null;
+        allow read: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
+          || get(/databases/$(database)/documents/groups/$(gid)).data.get('isPublic', false) == true);
+        allow create: if request.auth != null && request.resource.data.senderId == request.auth.uid
+          && (request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
+          || get(/databases/$(database)/documents/groups/$(gid)).data.get('isPublic', false) == true);
+        allow update, delete: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
+          || get(/databases/$(database)/documents/groups/$(gid)).data.get('isPublic', false) == true);
       }
     }
     // opt-in public directory: each person controls only their own card

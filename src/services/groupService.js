@@ -2,6 +2,27 @@ import { notifyPush } from './pushService.js'
 import { collection, doc, addDoc, getDoc, getDocs, updateDoc, query, where, orderBy, onSnapshot, serverTimestamp, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { uploadToCloudinary } from './cloudinaryService.js'
+import { encryptForGroup, decryptMessage, readPayload, GROUP_NO_E2EE, encryptAndUploadFile, loadMedia, seedMedia } from './e2eeService.js'
+
+const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
+
+// Private groups are end-to-end encrypted. Public rooms (isPublic) are open to everyone, so they stay readable and are labelled as such.
+const lockForGroup = async (groupId, senderId, members, payload) => {
+  try {
+    return await encryptForGroup(groupId, senderId, members, payload)
+  } catch (e) {
+    if (e.message === GROUP_NO_E2EE) {
+      let names = ''
+      try {
+        const profiles = await getMemberProfiles(e.missing.slice(0, 3))
+        names = profiles.map((p) => p.username || 'someone').join(', ') + (e.missing.length > 3 ? ` and ${e.missing.length - 3} more` : '')
+      } catch { names = `${e.missing.length} member(s)` }
+      throw new Error(`${names} need the latest version of Teenz to receive private group messages. Ask them to update the app so the group stays private and encrypted.`)
+    }
+    if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
+    throw new Error('Could not encrypt this message, so it was not sent.')
+  }
+}
 
 export const createGroup = async (creatorId, name, memberIds, photoFile = null) => {
   if (!name.trim()) throw new Error('Group name cannot be empty')
@@ -29,10 +50,21 @@ export const createGroup = async (creatorId, name, memberIds, photoFile = null) 
   return groupRef.id
 }
 
-export const sendGroupMessage = async (groupId, senderId, senderName, text, type = 'text', mediaURL = null, stickerId = null, disappearingDuration = null) => {
+export const sendGroupMessage = async (groupId, senderId, senderName, text, type = 'text', mediaURL = null, stickerId = null, disappearingDuration = null, extra = {}) => {
+  const groupSnap = await getDoc(doc(db, 'groups', groupId))
+  const g = groupSnap.exists() ? groupSnap.data() : {}
+  const members = g.members || []
+  const isPublic = g.isPublic === true
+
   const batch = writeBatch(db)
   const msgRef = doc(collection(db, 'groups', groupId, 'messages'))
   const expiresAt = disappearingDuration ? Date.now() + disappearingDuration : null
+
+  let enc = null
+  if (!isPublic) {
+    const payload = type === 'sticker' ? { stickerId } : (type === 'image' || type === 'video' || type === 'audio') ? { media: extra.media } : { text }
+    enc = await lockForGroup(groupId, senderId, members, payload)
+  }
 
   const message = {
     messageId: msgRef.id,
@@ -40,9 +72,10 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
     senderId,
     senderName,
     type,
-    text,
-    mediaURL,
-    stickerId,
+    text: enc ? null : text,
+    mediaURL: enc ? null : mediaURL,
+    stickerId: enc ? null : stickerId,
+    ...(enc ? { enc } : {}),
     status: 'sent',
     createdAt: serverTimestamp(),
     expiresAt,
@@ -50,28 +83,39 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
     reactions: {},
   }
 
-  const groupSnap = await getDoc(doc(db, 'groups', groupId))
-  const members = groupSnap.exists() ? (groupSnap.data().members || []) : []
   const unreadUpdates = {}
   members.forEach((memberId) => {
     if (memberId !== senderId) unreadUpdates[`unreadCount.${memberId}`] = increment(1)
   })
 
+  // the chat list shows the newest text; for private groups that is a locked copy this phone opens itself
+  const lastMessage = enc
+    ? { type, senderId, senderName, ...(type === 'text' && Object.keys(enc.keys).length <= 60 ? { enc } : {}) }
+    : { text: type === 'text' ? text : `📎 ${type}`, type, senderId, senderName }
+
   batch.set(msgRef, message)
-  batch.update(doc(db, 'groups', groupId), {
-    lastMessage: { text: type === 'text' ? text : `📎 ${type}`, type, senderId, senderName },
-    lastMessageAt: serverTimestamp(),
-    ...unreadUpdates,
-  })
+  batch.update(doc(db, 'groups', groupId), { lastMessage, lastMessageAt: serverTimestamp(), ...unreadUpdates })
 
   await batch.commit()
-  notifyPush({ type: 'group', groupId, kind: type, text })
+  notifyPush({ type: 'group', groupId, kind: type, text: enc ? undefined : text })
   return message
 }
 
 export const sendGroupMediaMessage = async (groupId, senderId, senderName, file, type, disappearingDuration = null) => {
-  const mediaURL = await uploadToCloudinary(file, type)
-  return sendGroupMessage(groupId, senderId, senderName, `📎 ${type}`, type, mediaURL, null, disappearingDuration)
+  const gs = await getDoc(doc(db, 'groups', groupId))
+  const g = gs.exists() ? gs.data() : {}
+  if (g.isPublic === true) {
+    const mediaURL = await uploadToCloudinary(file, type)
+    return sendGroupMessage(groupId, senderId, senderName, `📎 ${type}`, type, mediaURL, null, disappearingDuration)
+  }
+  if (file.size > (MAX_BYTES[type] || MAX_BYTES.image)) throw new Error(`This ${type} is too big for a private group (limit ${Math.round((MAX_BYTES[type] || MAX_BYTES.image) / 1048576)} MB).`)
+  await lockForGroup(groupId, senderId, g.members || [], { check: 1 }) // fail early, before uploading anything
+  let media
+  try { media = await encryptAndUploadFile(file) }
+  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : 'Could not upload the private file. Check your connection and try again.') }
+  const sent = await sendGroupMessage(groupId, senderId, senderName, null, type, null, null, disappearingDuration, { media })
+  try { seedMedia(sent.messageId, URL.createObjectURL(file)) } catch { /* ignore */ }
+  return sent
 }
 
 export const sendGroupStickerMessage = async (groupId, senderId, senderName, stickerId, disappearingDuration = null) => {
@@ -133,13 +177,26 @@ export const subscribeToGroupMessages = (groupId, viewerOrCallback, maybeCallbac
     collection(db, 'groups', groupId, 'messages'),
     orderBy('createdAt', 'asc')
   )
-  return onSnapshot(q, (snap) => {
+  let seq = 0
+  return onSnapshot(q, async (snap) => {
+    const mine = ++seq
     const now = Date.now()
-    const messages = snap.docs
+    const raw = snap.docs
       .map(d => ({ ...d.data(), id: d.id }))
       .filter((msg) => !msg.expiresAt || msg.expiresAt > now)
       .filter((msg) => !viewerId || !(msg.deletedFor || []).includes(viewerId))
-    callback?.(messages)
+    const messages = viewerId ? await Promise.all(raw.map((m) => decryptMessage({ ...m, conversationId: groupId }, viewerId))) : raw
+    if (mine !== seq) return
+    let current = messages
+    callback?.(current)
+    // private photos and voice notes unlock in the background; videos wait until tapped
+    messages.filter((m) => m.media && !m.mediaURL && (m.type === 'image' || m.type === 'audio')).forEach((m) => {
+      loadMedia(m).then((url) => {
+        if (mine !== seq) return
+        current = current.map((x) => (x.id === m.id ? { ...x, mediaURL: url } : x))
+        callback?.(current)
+      }).catch(() => {})
+    })
   }, (err) => {
     console.warn('Group messages listener error:', err)
     callback?.([])
@@ -152,8 +209,23 @@ export const subscribeToGroups = (userId, callback) => {
     where('members', 'array-contains', userId),
     orderBy('lastMessageAt', 'desc')
   )
-  return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ ...d.data(), id: d.id, isGroup: true })))
+  let seq = 0
+  return onSnapshot(q, async (snap) => {
+    const mine = ++seq
+    const groups = await Promise.all(snap.docs.map(async (d) => {
+      const grp = { ...d.data(), id: d.id, isGroup: true }
+      const lm = grp.lastMessage
+      if (lm?.enc) {
+        try {
+          const p = await readPayload({ enc: lm.enc, senderId: lm.senderId, groupId: d.id }, userId)
+          grp.lastMessage = { ...lm, text: p.text, encrypted: true }
+        } catch { grp.lastMessage = { ...lm, text: '🔒 New message', encrypted: true } }
+      } else if (lm && lm.text === undefined && lm.type === 'text') {
+        grp.lastMessage = { ...lm, text: '🔒 New message' }
+      }
+      return grp
+    }))
+    if (mine === seq) callback(groups)
   })
 }
 
@@ -203,7 +275,14 @@ export const getMemberProfiles = async (memberIds) => {
 }
 
 export const forwardToGroup = async (groupId, senderId, senderName, originalMsg) => {
-  const text = originalMsg.type === 'text' ? originalMsg.text : null
-  const mediaURL = originalMsg.mediaURL || null
-  return sendGroupMessage(groupId, senderId, senderName, text, originalMsg.type, mediaURL)
+  if (originalMsg.type === 'text') return sendGroupMessage(groupId, senderId, senderName, originalMsg.text || '', 'text')
+  if (originalMsg.type === 'sticker') return sendGroupStickerMessage(groupId, senderId, senderName, originalMsg.stickerId)
+  if (originalMsg.type === 'image' || originalMsg.type === 'video' || originalMsg.type === 'audio') {
+    const url = originalMsg.mediaURL || (originalMsg.media ? await loadMedia(originalMsg) : null)
+    if (!url) throw new Error('This file is not available to forward.')
+    const blob = await (await fetch(url)).blob()
+    const file = new File([blob], `forwarded_${Date.now()}`, { type: originalMsg.media?.mime || blob.type })
+    return sendGroupMediaMessage(groupId, senderId, senderName, file, originalMsg.type)
+  }
+  throw new Error('This kind of message cannot be forwarded.')
 }
