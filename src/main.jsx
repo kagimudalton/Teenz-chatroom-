@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import { initMode } from './services/themeService.js'
+
+initMode()
 
 // Capture the browser's install prompt event as soon as it fires, so a manual
 // "Install app" button anywhere in the UI can trigger it later — the browser

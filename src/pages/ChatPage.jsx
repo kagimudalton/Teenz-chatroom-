@@ -7,6 +7,7 @@ import { getUserDocument } from '../services/authService.js'
 import ConversationList from '../components/chat/ConversationList.jsx'
 import MessageArea from '../components/chat/MessageArea.jsx'
 import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
+import { IconChat, IconUpdates, IconCompass, IconUser, IconSearch, IconMore, IconPencil, IconClose, IconUsers, IconPalette, IconSettings } from '../components/ui/Icons.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
@@ -151,6 +152,10 @@ const ChatPage = () => {
   ].sort((a, b) => b.time - a.time)
 
   const [sidebarTab, setSidebarTab] = useState('all')
+  const [mainTab, setMainTab] = useState('chats')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
   const isUnread = (item) => (item.data.unreadCount?.[user?.uid] || 0) > 0
   const isArchived = (item) => (item.data.archivedFor || []).includes(user?.uid)
   const visibleChats = allChats.filter(item => {
@@ -159,6 +164,11 @@ const ChatPage = () => {
     if (sidebarTab === 'unread') return isUnread(item)
     if (sidebarTab === 'groups') return item.type === 'group'
     return true
+  }).filter(item => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    const name = item.type === 'group' ? (item.data.name || '') : (item.data.otherUser ? nameOf(item.data.otherUser) : '')
+    return String(name).toLowerCase().includes(q)
   })
   const totalUnreadCount = allChats.filter(item => !isArchived(item) && isUnread(item)).length
   const totalArchivedCount = allChats.filter(item => isArchived(item) && isUnread(item)).length
@@ -205,12 +215,15 @@ const ChatPage = () => {
     if (overlays.length) { overlays[overlays.length - 1].click(); return true }
     if (fullscreenAvatar) { setFullscreenAvatar(null); return true }
     if (archiveContextMenu) { setArchiveContextMenu(null); return true }
+    if (menuOpen) { setMenuOpen(false); return true }
+    if (searchOpen) { setSearch(''); setSearchOpen(false); return true }
     if (showProfile) { setShowProfile(false); return true }
     if (showThemePicker) { setShowThemePicker(false); return true }
     if (showNewChat) { setShowNewChat(false); return true }
     if (showCreateGroup) { setShowCreateGroup(false); return true }
     if (showRooms) { setShowRooms(false); return true }
     if (activeChat && !sidebarOpen) { setSidebarOpen(true); return true }
+    if (mainTab !== 'chats') { setMainTab('chats'); return true }
     if (sidebarTab !== 'all') { setSidebarTab('all'); return true }
     return false
   }
@@ -339,44 +352,64 @@ const ChatPage = () => {
       {showProfile && <ProfilePage onClose={() => setShowProfile(false)} />}
 
       <aside className={`chat-sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
-        <div className="sidebar-header">
-          <div className="sidebar-brand">Teenz<span>Chat</span></div>
-          <div className="sidebar-user">
-            <div onClick={() => setShowProfile(true)} style={{ cursor: 'pointer' }}>
-              <UserAvatar user={userProfile} size={34} />
+        <div className="app-bar">
+          {searchOpen ? (
+            <div className="app-search">
+              <IconSearch size={20} />
+              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" />
+              <button type="button" className="app-icon-btn" aria-label="Close search" onClick={() => { setSearch(''); setSearchOpen(false) }}><IconClose size={20} /></button>
             </div>
-            <button className="theme-toggle-btn" onClick={() => setShowThemePicker(true)}>🎨</button>
-            {activeHoliday && (
-              <button
-                className="theme-toggle-btn"
-                title={showHolidayEffects ? `Turn off ${activeHoliday.name} effects` : `Turn on ${activeHoliday.name} effects`}
-                onClick={() => {
-                  const next = !showHolidayEffects
-                  setShowHolidayEffects(next)
-                  setHolidayThemeEnabled(next)
-                }}
-              >
-                {activeHoliday.particle}
-              </button>
-            )}
-            <button className="theme-toggle-btn" onClick={() => setShowProfile(true)} title="Settings">⚙️</button>
-          </div>
+          ) : (
+            <>
+              <div className="app-title">{mainTab === 'updates' ? 'Updates' : <>Teenz<span>Chat</span></>}</div>
+              <div className="app-actions">
+                {mainTab === 'chats' && <button type="button" className="app-icon-btn" aria-label="Search" onClick={() => setSearchOpen(true)}><IconSearch /></button>}
+                <button type="button" className="app-icon-btn" aria-label="Menu" onClick={() => setMenuOpen((v) => !v)}><IconMore /></button>
+              </div>
+            </>
+          )}
+          {menuOpen && (
+            <>
+              <div className="app-menu-backdrop" onClick={() => setMenuOpen(false)} />
+              <div className="app-menu" role="menu">
+                <button type="button" onClick={() => { setMenuOpen(false); setShowCreateGroup(true) }}><IconUsers size={20} /> New group</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setShowNewChat(true) }}><IconUser size={20} /> Contacts</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setShowRooms(true) }}><IconCompass size={20} /> Explore rooms &amp; people</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setShowThemePicker(true) }}><IconPalette size={20} /> Appearance</button>
+                {activeHoliday && (
+                  <button type="button" onClick={() => { const next = !showHolidayEffects; setShowHolidayEffects(next); setHolidayThemeEnabled(next); setMenuOpen(false) }}>
+                    <span style={{ width: 20, textAlign: 'center' }}>{activeHoliday.particle}</span> {showHolidayEffects ? 'Turn off' : 'Turn on'} {activeHoliday.name} effects
+                  </button>
+                )}
+                <button type="button" onClick={() => { setMenuOpen(false); setShowProfile(true) }}><IconSettings size={20} /> Settings</button>
+              </div>
+            </>
+          )}
         </div>
 
-        <StoriesBar />
-
-        <div className="sidebar-actions" style={{ display: 'flex', gap: 6, padding: '10px 12px' }}>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowNewChat(true)}>👤 Contacts</button>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowCreateGroup(true)}>👥 Group</button>
-          <button className="new-chat-btn" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setShowRooms(true)}>🧭 Explore</button>
+        {mainTab === 'updates' ? (
+          <div className="updates-panel">
+            <StoriesBar />
+            <p className="updates-hint">Stories from people you chat with show up here and disappear after 24 hours. Tap + to share yours.</p>
+          </div>
+        ) : (
+        <>
+        <div className="filter-chips" role="tablist">
+          {[['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['archived', 'Archived']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={sidebarTab === id} className={`chip ${sidebarTab === id ? 'active' : ''}`} onClick={() => setSidebarTab(id)}>
+              {label}
+              {id === 'unread' && totalUnreadCount > 0 && <span className="chip-count">{totalUnreadCount}</span>}
+              {id === 'archived' && totalArchivedCount > 0 && <span className="chip-count">{totalArchivedCount}</span>}
+            </button>
+          ))}
         </div>
 
         <div className="conv-list">
           {visibleChats.length === 0 && !convsLoading && !groupsLoading ? (
+            search ? <div className="conv-list-empty"><p>No chats match “{search}”</p></div> :
             sidebarTab === 'all' ? <WelcomeCard onRooms={() => setShowRooms(true)} onFind={() => setShowNewChat(true)} /> :
             <div className="conv-list-empty">
               <p>{sidebarTab === 'unread' ? 'No unread chats' : sidebarTab === 'groups' ? 'No groups yet' : sidebarTab === 'archived' ? 'No archived chats' : 'No chats yet!'}</p>
-              {sidebarTab === 'all' && <p>Start a new chat 👋</p>}
             </div>
           ) : visibleChats.map(({ type, data }) => {
             const isActive = activeChat?.data?.id === data.id
@@ -433,30 +466,28 @@ const ChatPage = () => {
           })}
         </div>
 
-        <div className="sidebar-bottom-nav">
-          <button className={`bottom-nav-btn ${sidebarTab === 'all' ? 'active' : ''}`} onClick={() => setSidebarTab('all')}>
-            <span className="bottom-nav-icon">💬</span>
+        <button type="button" className="fab" aria-label="New chat" onClick={() => setShowNewChat(true)}><IconPencil size={24} /></button>
+        </>
+        )}
+
+        <nav className="sidebar-bottom-nav" aria-label="Main">
+          <button type="button" className={`bottom-nav-btn ${mainTab === 'chats' ? 'active' : ''}`} onClick={() => setMainTab('chats')}>
+            <span className="bottom-nav-icon"><IconChat />{totalUnreadCount > 0 && <span className="bottom-nav-badge">{totalUnreadCount}</span>}</span>
             <span>Chats</span>
           </button>
-          <button className={`bottom-nav-btn ${sidebarTab === 'unread' ? 'active' : ''}`} onClick={() => setSidebarTab('unread')}>
-            <span className="bottom-nav-icon">
-              📩
-              {totalUnreadCount > 0 && <span className="bottom-nav-badge">{totalUnreadCount}</span>}
-            </span>
-            <span>Unread</span>
+          <button type="button" className={`bottom-nav-btn ${mainTab === 'updates' ? 'active' : ''}`} onClick={() => setMainTab('updates')}>
+            <span className="bottom-nav-icon"><IconUpdates />{storyOwnerIds.size > 0 && <span className="bottom-nav-dot" />}</span>
+            <span>Updates</span>
           </button>
-          <button className={`bottom-nav-btn ${sidebarTab === 'groups' ? 'active' : ''}`} onClick={() => setSidebarTab('groups')}>
-            <span className="bottom-nav-icon">👥</span>
-            <span>Groups</span>
+          <button type="button" className="bottom-nav-btn" onClick={() => setShowRooms(true)}>
+            <span className="bottom-nav-icon"><IconCompass /></span>
+            <span>Explore</span>
           </button>
-          <button className={`bottom-nav-btn ${sidebarTab === 'archived' ? 'active' : ''}`} onClick={() => setSidebarTab('archived')}>
-            <span className="bottom-nav-icon">
-              🗄️
-              {totalArchivedCount > 0 && <span className="bottom-nav-badge">{totalArchivedCount}</span>}
-            </span>
-            <span>Archived</span>
+          <button type="button" className="bottom-nav-btn" onClick={() => setShowProfile(true)}>
+            <span className="bottom-nav-icon"><IconUser /></span>
+            <span>You</span>
           </button>
-        </div>
+        </nav>
       </aside>
 
       <main className="chat-main">

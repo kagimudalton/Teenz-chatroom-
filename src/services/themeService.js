@@ -12,14 +12,37 @@ export const PRESET_THEMES = [
   { id: 'orange', name: 'Orange', primary: '#FF6B00', secondary: '#FFD700', bg: 'linear-gradient(135deg, #1a0a00, #331400, #4d1e00)' },
 ]
 
+// text colour that stays readable on top of the accent colour (white on dark accents, near-black on bright ones like gold or lime)
+const onAccent = (hex) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
+  const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
+  const lum = 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255)
+  return lum > 0.4 ? '#0B0F14' : '#FFFFFF'
+}
+
 export const applyTheme = (theme) => {
   const root = document.documentElement
   root.style.setProperty('--accent-purple', theme.primary)
   root.style.setProperty('--accent-cyan', theme.secondary)
   root.style.setProperty('--accent-purple-glow', theme.primary + '55')
-  root.style.setProperty('--bg-gradient', theme.bg)
   root.style.setProperty('--border-accent', theme.primary + '66')
-  root.style.setProperty('--bubble-mine', `linear-gradient(135deg, ${theme.primary}, ${theme.primary}cc)`)
+  root.style.setProperty('--bubble-mine', theme.primary)
+  root.style.setProperty('--accent-on', onAccent(theme.primary))
+}
+
+// ---- Dark / Light / System ----
+const MODE_KEY = 'teenz_mode'
+export const getMode = () => { try { return localStorage.getItem(MODE_KEY) || 'system' } catch { return 'system' } }
+const resolveMode = (m) => (m === 'system' ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m)
+export const applyMode = (mode = getMode()) => {
+  const r = resolveMode(mode)
+  document.documentElement.dataset.mode = r
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', r === 'light' ? '#FFFFFF' : '#0E1116')
+}
+export const saveMode = (mode) => { try { localStorage.setItem(MODE_KEY, mode) } catch { /* ignore */ } applyMode(mode) }
+export const initMode = () => {
+  applyMode()
+  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (getMode() === 'system') applyMode('system') }) } catch { /* ignore */ }
 }
 
 export const saveTheme = async (userId, theme) => {
