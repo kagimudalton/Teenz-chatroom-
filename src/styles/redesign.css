@@ -160,3 +160,24 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .sticker-picker-grid { grid-template-columns: repeat(3, 1fr); }
 .sticker-picker-item .sticker-display { font-size: 3.4rem; }
 .msg-sticker .sticker-display { font-size: 8rem; }
+
+/* ---------- Teenz signature: glossy blob look + squish ---------- */
+.mascot { display: inline-block; line-height: 1; }
+.mascot svg { display: block; }
+.mascot-float { animation: mascotFloat 3.2s ease-in-out infinite; }
+@keyframes mascotFloat { 0%,100% { transform: translateY(0) scale(1,1); } 45% { transform: translateY(-6px) scale(.98,1.03); } 55% { transform: translateY(-6px) scale(.98,1.03); } 80% { transform: translateY(0) scale(1.04,.96); } }
+.conv-list-empty, .messages-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.empty-state-icon { display: flex; justify-content: center; }
+
+/* bubbles get the same soft gloss as the mascot */
+.msg-bubble.mine { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 58%), var(--bubble-mine); }
+.msg-bubble.theirs { background: linear-gradient(180deg, rgba(var(--ink),.06), rgba(var(--ink),0) 58%), var(--bubble-theirs); }
+.msg-bubble { border-radius: 20px; }
+.msg-bubble.mine { border-bottom-right-radius: 6px; }
+.msg-bubble.theirs { border-bottom-left-radius: 6px; }
+
+/* the newest bubble squishes in like jelly */
+.msg-bubble-wrap:last-child .msg-bubble { animation: bubbleSquish .42s cubic-bezier(.3,1.7,.5,1) both; transform-origin: bottom right; }
+.msg-bubble-wrap.theirs:last-child .msg-bubble { transform-origin: bottom left; }
+@keyframes bubbleSquish { 0% { opacity: 0; transform: scale(.7,.5); } 55% { opacity: 1; transform: scale(1.06,.95); } 80% { transform: scale(.98,1.03); } 100% { transform: scale(1,1); } }
+@media (prefers-reduced-motion: reduce) { .mascot-float, .msg-bubble-wrap:last-child .msg-bubble { animation: none; } }

@@ -8,6 +8,7 @@ import ConversationList from '../components/chat/ConversationList.jsx'
 import MessageArea from '../components/chat/MessageArea.jsx'
 import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import { IconChat, IconUpdates, IconCompass, IconUser, IconSearch, IconMore, IconPencil, IconClose, IconUsers, IconPalette, IconSettings } from '../components/ui/Icons.jsx'
+import Mascot from '../components/ui/Mascot.jsx'
 import OfflineBanner from '../components/ui/OfflineBanner.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
@@ -411,6 +412,7 @@ const ChatPage = () => {
             search ? <div className="conv-list-empty"><p>No chats match “{search}”</p></div> :
             sidebarTab === 'all' ? <WelcomeCard onRooms={() => setShowRooms(true)} onFind={() => setShowNewChat(true)} /> :
             <div className="conv-list-empty">
+              <Mascot mood="think" size="4.5rem" />
               <p>{sidebarTab === 'unread' ? 'No unread chats' : sidebarTab === 'groups' ? 'No groups yet' : sidebarTab === 'archived' ? 'No archived chats' : 'No chats yet!'}</p>
             </div>
           ) : visibleChats.map(({ type, data }) => {
@@ -530,7 +532,7 @@ const ChatPage = () => {
           )
         ) : (
           <div className="chat-empty-state">
-            <div className="empty-state-icon">💬</div>
+            <div className="empty-state-icon"><Mascot mood="love" size="7rem" /></div>
             <h2>Pick a chat or start a new one</h2>
             <p>Your conversations will appear here</p>
             <button

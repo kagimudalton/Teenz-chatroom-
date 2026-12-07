@@ -29,6 +29,7 @@ import MessageTicks from '../ui/MessageTicks.jsx'
 import ScheduleModal from './ScheduleModal.jsx'
 import RequestBar from './RequestBar.jsx'
 import SafetyNumber from './SafetyNumber.jsx'
+import Mascot from '../ui/Mascot.jsx'
 import { peerDevicesChanged, loadMedia, peerHasKeys, plainFallbackAllowed } from '../../services/e2eeService.js'
 import { translateText } from '../../services/translateService.js'
 
@@ -554,6 +555,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <div className="messages-loading">Loading…</div>
         ) : messages.length === 0 ? (
           <div className="messages-empty">
+            <Mascot mood="shy" size="4.5rem" />
             <p>No messages yet!</p>
             <p>Say hi to {nameOf(otherUser)} 👋</p>
           </div>

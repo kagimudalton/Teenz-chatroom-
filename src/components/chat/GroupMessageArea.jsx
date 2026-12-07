@@ -17,6 +17,7 @@ import AudioRecorder from './AudioRecorder.jsx'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
 import QuickReplies from './QuickReplies.jsx'
 import MediaPreview from './MediaPreview.jsx'
+import Mascot from '../ui/Mascot.jsx'
 import { loadMedia } from '../../services/e2eeService.js'
 import toast from 'react-hot-toast'
 
@@ -263,7 +264,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           {isPrivate ? '🔒 Messages in this group are end-to-end encrypted. Only members can read them, not even Teenz.' : '🌐 This is a public room. Anyone can join and read it, so do not share private things here.'}
         </div>
         {loading ? <div className="messages-loading">Loading…</div>
-          : messages.length === 0 ? <div className="messages-empty"><p>No messages yet!</p><p>Say hi to the group 👋</p></div>
+          : messages.length === 0 ? <div className="messages-empty"><Mascot mood="shy" size="4.5rem" /><p>No messages yet!</p><p>Say hi to the group 👋</p></div>
           : groupedMessages.map((group) => (
             <div key={group.dateLabel}>
               <div className="date-separator"><span>{group.dateLabel}</span></div>
