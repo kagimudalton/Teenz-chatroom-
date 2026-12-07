@@ -76,18 +76,32 @@ export const getDevices = async (uid, force = false) => {
   const c = devCache.get(uid)
   if (!force && c && Date.now() - c.t < 30000) return c.list
   const snap = await getDocs(query(collection(db, 'users', uid, 'devices'), orderBy('lastSeen', 'desc'), limit(5)))
+  // an empty answer taken from the phone's saved copy (offline) proves nothing: never treat it as "this person has no keys"
+  if (snap.empty && snap.metadata.fromCache) throw new Error('KEYS_UNAVAILABLE')
   const list = snap.docs.map((d) => ({ deviceId: d.id, publicKey: d.data().publicKey, name: d.data().name }))
   devCache.set(uid, { t: Date.now(), list })
   return list
 }
 const pubCache = new Map()
+let peerKeyHook = null
+/** the phone app registers a function here so the notification service learns the keys of people we chat with */
+export const setPeerKeyHook = (fn) => { peerKeyHook = fn }
 const getDevicePublic = async (uid, deviceId) => {
   const k = `${uid}/${deviceId}`
   if (pubCache.has(k)) return pubCache.get(k)
   const s = await getDoc(doc(db, 'users', uid, 'devices', deviceId))
   if (!s.exists()) throw new Error('unknown-device')
   pubCache.set(k, s.data().publicKey)
+  try { peerKeyHook?.(uid, deviceId, s.data().publicKey) } catch { /* ignore */ }
   return s.data().publicKey
+}
+
+/** phone app only: this device's key, handed to Android's secure keystore so notifications can be unlocked while the app is closed */
+export const exportForNative = async (uid) => {
+  const d = await getLocal(uid)
+  if (!d) return null
+  const j = await C.exportJwk(d.privateKey)
+  return { uid, deviceId: d.deviceId, d: j.d, x: j.x, y: j.y }
 }
 
 export const PEER_NO_E2EE = 'PEER_NO_E2EE'

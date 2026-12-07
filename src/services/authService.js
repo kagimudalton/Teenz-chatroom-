@@ -90,6 +90,7 @@ export const checkGoogleRedirectResult = async () => {
 export const signOutUser = async () => {
   const uid = auth.currentUser?.uid
   if (uid) await updateDoc(doc(db, 'users', uid), { isOnline: false, lastSeen: serverTimestamp() })
+  try { const m = await import('./nativeNotify.js'); await m.stopNativeNotify() } catch { /* ignore */ }
   await signOut(auth)
 }
 

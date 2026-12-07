@@ -151,3 +151,12 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .old-app-banner span { flex: 1; line-height: 1.35; }
 .old-app-banner button { flex-shrink: 0; padding: 7px 12px; border-radius: 999px; background: var(--accent-purple); color: var(--accent-on); font-weight: 700; font-size: .78rem; }
 .msg-warn { color: #FFB300; margin-right: 4px; font-size: .8rem; }
+
+.offline-banner { position: fixed; left: 0; right: 0; top: 0; z-index: 400; padding: calc(6px + env(safe-area-inset-top, 0)) 12px 6px; text-align: center; font-size: .8rem; font-weight: 600; background: #3A3F4B; color: #fff; }
+
+/* artwork stickers: size follows font-size, no background bubble */
+.sticker-tab-art { display: inline-block; font-size: 1.7rem; line-height: 1; }
+.sticker-picker-item .sticker-display svg, .msg-sticker .sticker-display svg { display: block; }
+.sticker-picker-grid { grid-template-columns: repeat(3, 1fr); }
+.sticker-picker-item .sticker-display { font-size: 3.4rem; }
+.msg-sticker .sticker-display { font-size: 8rem; }

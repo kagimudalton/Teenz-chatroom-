@@ -10,7 +10,7 @@ import UserAvatar from '../ui/UserAvatar.jsx'
 import FullscreenViewer from '../ui/FullscreenViewer.jsx'
 import EmojiPicker from './EmojiPicker.jsx'
 import GroupInfoModal from './GroupInfoModal.jsx'
-import StickerPicker, { getStickerById } from './StickerPicker.jsx'
+import StickerPicker, { StickerView } from './StickerPicker.jsx'
 import FormattingToolbar from './FormattingToolbar.jsx'
 import FormattedText from './FormattedText.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
@@ -286,9 +286,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
                       {msg.type === 'audio' && !(msg.media && !msg.mediaURL) && <VoiceMessagePlayer mediaURL={msg.mediaURL} />}
                       {msg.type === 'sticker' && (
                         <div className="msg-sticker">
-                          <span className={`sticker-display ${getStickerById(msg.stickerId).animClass}`}>
-                            {getStickerById(msg.stickerId).emoji}
-                          </span>
+                          <StickerView id={msg.stickerId} />
                         </div>
                       )}
                       <div className="msg-meta">

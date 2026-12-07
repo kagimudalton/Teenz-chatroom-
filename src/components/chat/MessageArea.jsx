@@ -12,7 +12,7 @@ import UserAvatar from '../ui/UserAvatar.jsx'
 import FullscreenViewer from '../ui/FullscreenViewer.jsx'
 import WallpaperPicker from './WallpaperPicker.jsx'
 import EmojiPicker from './EmojiPicker.jsx'
-import StickerPicker, { getStickerById } from './StickerPicker.jsx'
+import StickerPicker, { StickerView } from './StickerPicker.jsx'
 import FormattingToolbar from './FormattingToolbar.jsx'
 import ReportReasonPicker from './ReportReasonPicker.jsx'
 import LazyVideo from './LazyVideo.jsx'
@@ -627,9 +627,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                   )}
                   {msg.type === 'sticker' && (
                     <div className="msg-sticker">
-                      <span className={`sticker-display ${getStickerById(msg.stickerId).animClass}`}>
-                        {getStickerById(msg.stickerId).emoji}
-                      </span>
+                      <StickerView id={msg.stickerId} />
                     </div>
                   )}
                   {msg.type === 'call' && (

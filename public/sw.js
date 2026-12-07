@@ -2,6 +2,8 @@ const CACHE_NAME = 'teenz-chatroom-v1778068335'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
+  // save the app shell right away so the app opens with no connection
+  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['/', '/index.html'])).catch(() => {}))
 })
 
 self.addEventListener('activate', (event) => {
@@ -29,8 +31,12 @@ self.addEventListener('fetch', (event) => {
         })
         return response
       })
-      .catch(() => {
-        return caches.match(event.request)
+      .catch(async () => {
+        // offline: serve what we saved; for any page address fall back to the saved app shell so navigation still works
+        const hit = await caches.match(event.request)
+        if (hit) return hit
+        if (event.request.mode === 'navigate') return (await caches.match('/index.html')) || (await caches.match('/')) || Response.error()
+        return Response.error()
       })
   )
 })

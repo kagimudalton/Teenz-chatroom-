@@ -8,6 +8,7 @@ import ConversationList from '../components/chat/ConversationList.jsx'
 import MessageArea from '../components/chat/MessageArea.jsx'
 import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import { IconChat, IconUpdates, IconCompass, IconUser, IconSearch, IconMore, IconPencil, IconClose, IconUsers, IconPalette, IconSettings } from '../components/ui/Icons.jsx'
+import OfflineBanner from '../components/ui/OfflineBanner.jsx'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
@@ -298,6 +299,7 @@ const ChatPage = () => {
         <ProfilePhotoViewer url={hdUrl(fullscreenAvatar.url)} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
       )}
 
+      <OfflineBanner />
       <DailyGreeting />
       <UpdateBanner />
       <SantaAnimation />

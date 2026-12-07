@@ -163,9 +163,22 @@ jobs:
           echo "### App signing fingerprint (SHA-256)" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$FP\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build the APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build the APK (with chat notifications that show the real text; if that part ever fails to compile, rebuild without it)
+        run: |
+          NOTE="skipped"
+          if python3 android-native/apply_notify.py; then NOTE="included"; fi
+          cd android
+          if ! ./gradlew assembleDebug --no-daemon; then
+            if [ "$NOTE" = "included" ]; then
+              echo "::warning::The notification module failed to compile. Rebuilding without it."
+              cd .. && python3 android-native/apply_notify.py --undo && cd android
+              NOTE="FAILED to compile (app built without it)"
+              ./gradlew assembleDebug --no-daemon
+            else
+              exit 1
+            fi
+          fi
+          echo "### Real-text notifications: $NOTE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Name the APK after this build
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/Teenz-Chat-build-${{ github.run_number }}.apk"

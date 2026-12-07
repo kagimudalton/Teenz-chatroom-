@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BLOBS, WORDS } from './stickerArt.jsx'
 
 // Animated sticker packs (pure emoji + CSS motion, no external files).
 // Each sticker has a permanent id used when sending, and a looping animation class.
@@ -18,7 +19,11 @@ const CLASSIC = [
 
 const make = (key, list) => list.split(' ').map((emoji, i) => ({ id: `${key}-${i}`, emoji, animClass: `sticker-anim-${ANIMS[(i * 5 + key.length) % ANIMS.length]}` }))
 
+const withMotion = (list, anims) => list.map((s, i) => ({ ...s, animClass: `sticker-anim-${anims[i % anims.length]}` }))
+
 export const PACKS = [
+  { key: 'blobs', icon: 'art', name: 'Blobs', stickers: withMotion(BLOBS, ['bounce', 'jelly', 'float', 'wiggle']) },
+  { key: 'words', icon: 'art', name: 'Words', stickers: withMotion(WORDS, ['pulse', 'wiggle', 'jelly']) },
   { key: 'classic', icon: '⭐', name: 'Classic', stickers: CLASSIC },
   { key: 'feel', icon: '😍', name: 'Feelings', stickers: make('feel', '😍 🥹 😭 😡 😱 🤯 🥳 🤩 😴 🤗 🙄 😎') },
   { key: 'love', icon: '💕', name: 'Love', stickers: make('love', '💕 💖 💘 😘 🌹 💌 💍 🫶 💋 🥰 💞 🌷') },
@@ -32,12 +37,18 @@ export const STICKERS = PACKS.flatMap((p) => p.stickers)
 
 export const getStickerById = (id) => STICKERS.find((s) => s.id === id) || STICKERS[0]
 
+/** Shows one sticker: drawn artwork for the new packs, emoji for the older ones. Size follows the font size. */
+export const StickerView = ({ id }) => {
+  const s = getStickerById(id)
+  return <span className={`sticker-display ${s.animClass}`}>{s.art ? s.art() : s.emoji}</span>
+}
+
 const RECENT_KEY = 'teenz_recent_stickers'
 const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch { return [] } }
 const pushRecent = (id) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readRecent().filter((x) => x !== id)].slice(0, 12))) } catch { /* ignore */ } }
 
 const StickerPicker = ({ onSelect, onClose }) => {
-  const [tab, setTab] = useState(() => (readRecent().length ? 'recent' : 'classic'))
+  const [tab, setTab] = useState(() => (readRecent().length ? 'recent' : 'blobs'))
   const recent = readRecent().map((id) => STICKERS.find((s) => s.id === id)).filter(Boolean)
   const list = tab === 'recent' ? recent : (PACKS.find((p) => p.key === tab)?.stickers || [])
 
@@ -52,13 +63,13 @@ const StickerPicker = ({ onSelect, onClose }) => {
       <div className="sticker-tabs">
         {recent.length > 0 && <button className={tab === 'recent' ? 'active' : ''} onClick={() => setTab('recent')} title="Recent">🕘</button>}
         {PACKS.map((p) => (
-          <button key={p.key} className={tab === p.key ? 'active' : ''} onClick={() => setTab(p.key)} title={p.name}>{p.icon}</button>
+          <button key={p.key} className={tab === p.key ? 'active' : ''} onClick={() => setTab(p.key)} title={p.name}>{p.icon === 'art' ? <span className="sticker-tab-art">{p.stickers[0].art()}</span> : p.icon}</button>
         ))}
       </div>
       <div className="sticker-picker-grid">
         {list.map((sticker) => (
           <button key={sticker.id} className="sticker-picker-item" onClick={() => pick(sticker.id)}>
-            <span className={`sticker-display ${sticker.animClass}`}>{sticker.emoji}</span>
+            <span className={`sticker-display ${sticker.animClass}`}>{sticker.art ? sticker.art() : sticker.emoji}</span>
           </button>
         ))}
       </div>

@@ -74,6 +74,7 @@ export default async function handler(req, res) {
     let channel = 'messages'
     const data = { type: b.type || 'message' }
     let ttl = 4 * 7 * 24 * 3600 * 1000
+    let encForNative = null
 
     if (b.type === 'test') {
       const tokens = ((await db.doc(`users/${senderUid}`).get()).data() || {}).fcmTokens || []
@@ -101,6 +102,8 @@ export default async function handler(req, res) {
       Object.assign(data, { groupId: b.groupId })
     } else {
       const c = (await db.doc(`conversations/${b.conversationId}`).get()).data()
+      // the locked text (never plain) goes along so the receiver's phone can unlock it itself; skipped if too big for a push
+      if (b.enc && b.kind === 'text' && typeof b.enc === 'object') { const j = JSON.stringify(b.enc); if (j.length <= 2800) encForNative = j }
       const p = c?.participants || []
       if (!p.includes(senderUid) || !p.includes(b.toUid)) return res.status(403).json({ error: 'not in this chat' })
       if ((c.mutedFor || []).includes(b.toUid)) return res.json({ sent: 0, reason: 'muted' })
@@ -120,7 +123,14 @@ export default async function handler(req, res) {
         const cs = await db.doc(`users/${uid}/contacts/${senderUid}`).get()
         if (cs.exists && cs.data().customName) shownTitle = cs.data().customName
       }
-      const r = await admin.messaging().sendEachForMulticast({
+      const u2 = u
+      // locked text + a phone that can unlock it by itself: send data only, the phone shows the real text. Otherwise a normal notification.
+      const nativeText = !!encForNative && b.type !== 'group' && u2.nativeNotify === true
+      const r = await admin.messaging().sendEachForMulticast(nativeText ? {
+        tokens,
+        data: { ...data, nativeText: '1', enc: encForNative, senderId: senderUid, title: shownTitle, body },
+        android: { priority: 'high', ttl },
+      } : {
         tokens,
         notification: { title: shownTitle, body },
         data,

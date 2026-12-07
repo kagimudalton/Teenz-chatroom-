@@ -108,6 +108,7 @@ const tryLock = async (conversationId, senderId, receiverId, payload) => {
   } catch (e) {
     if (e.message === PEER_NO_E2EE) { if (plainFallbackAllowed()) return null; throw new Error(UPDATE_MSG) }
     if (e.message === 'SELF_NOT_READY') throw new Error('Private chats are still setting up on this device. Try again in a moment.')
+    if (e.message === 'KEYS_UNAVAILABLE') throw new Error("Can't check this person's privacy keys without internet yet. Connect once and try again.")
     throw new Error('Could not encrypt this message, so it was not sent.')
   }
 }
@@ -124,6 +125,7 @@ export const sendTextMessage = async (conversationId, senderId, receiverId, text
 const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
 
 export const sendMediaMessage = async (conversationId, senderId, receiverId, file, type, onProgress, replyingTo = null, disappearingDuration = null, viewOnce = false) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error("You're offline. Photos, videos and voice notes can be sent once you're back online.")
   const vo = !!viewOnce && (type === 'image' || type === 'video')
   const preflight = await tryLock(conversationId, senderId, receiverId, { check: 1 }) // fail early, before uploading anything
   if (!preflight) {
@@ -173,9 +175,12 @@ const sendMessage = async (conversationId, messageData) => {
     else requestUpdate.pending = false
   }
   batch.update(convRef, { ...requestUpdate, lastMessage: { enc: messageData.type === 'text' ? (messageData.enc || null) : null, text: messageData.type === 'text' ? (messageData.enc ? '🔒 Message' : messageData.text) : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
-  await batch.commit()
+  // offline: the message already shows in the chat (with a clock) and goes out by itself later, so do not wait for the server
+  const committed = batch.commit()
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) committed.catch((e) => console.warn('queued message failed', e))
+  else await committed
   logEvent('message_sent', { type: messageData.type })
-  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.enc ? undefined : messageData.text })
+  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.enc ? undefined : messageData.text, enc: messageData.enc && messageData.type === 'text' ? messageData.enc : undefined })
   return message
 }
 
@@ -218,7 +223,7 @@ export const subscribeToMessages = (conversationId, viewerId, callback, messageL
     const mine = ++seq
     const now = Date.now()
     const raw = snapshot.docs
-      .map((d) => ({ ...d.data(), id: d.id }))
+      .map((d) => ({ ...d.data(), id: d.id, ...(d.metadata.hasPendingWrites ? { status: 'sending' } : {}) }))
       .filter((msg) => !msg.expiresAt || msg.expiresAt > now)
       .filter((msg) => !(msg.deletedFor || []).includes(viewerId))
     const messages = await Promise.all(raw.map((m) => decryptMessage(m, viewerId)))

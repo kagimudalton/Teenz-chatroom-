@@ -89,12 +89,15 @@ export const sendGroupMessage = async (groupId, senderId, senderName, text, type
   batch.set(msgRef, message)
   batch.update(doc(db, 'groups', groupId), { lastMessage, lastMessageAt: serverTimestamp(), ...unreadUpdates })
 
-  await batch.commit()
+  const committed = batch.commit()
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) committed.catch((e) => console.warn('queued group message failed', e))
+  else await committed
   notifyPush({ type: 'group', groupId, kind: type, text: enc ? undefined : text })
   return { ...message, _missing: missing } // _missing is not stored: how many members could not read it yet
 }
 
 export const sendGroupMediaMessage = async (groupId, senderId, senderName, file, type, disappearingDuration = null) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error("You're offline. Photos, videos and voice notes can be sent once you're back online.")
   const gs = await getDoc(doc(db, 'groups', groupId))
   const g = gs.exists() ? gs.data() : {}
   if (g.isPublic === true) {
