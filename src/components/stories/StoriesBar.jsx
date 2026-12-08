@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { getSeen, allSeen } from '../../utils/seenStories.js'
 import { createPortal } from 'react-dom'
 import { useStories } from '../../hooks/useStories.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -17,6 +18,9 @@ const StoriesBar = () => {
   const { nameOf } = useContacts()
   const { user, userProfile } = useAuth()
   const { storiesByUser, loading } = useStories()
+  const [, setSeenTick] = useState(0)
+  useEffect(() => { const h = () => setSeenTick((n) => n + 1); window.addEventListener('teenz-story-seen', h); return () => window.removeEventListener('teenz-story-seen', h) }, [])
+  const seenSet = getSeen(user?.uid)
   const [viewingStories, setViewingStories] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [showAddMenu, setShowAddMenu] = useState(false)
@@ -130,7 +134,7 @@ const StoriesBar = () => {
         ) : (
           othersStories.map(({ user: storyUser, stories }) => (
             <button key={storyUser.uid} className="story-item" onClick={() => setViewingStories({ user: storyUser, stories })}>
-              <div className="story-circle has-story">
+              <div className={`story-circle has-story ${allSeen(seenSet, stories) ? 'seen' : ''}`}>
                 <UserAvatar user={storyUser} size={46} />
               </div>
               <span className="story-label">{nameOf(storyUser).slice(0, 8)}</span>

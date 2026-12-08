@@ -46,9 +46,23 @@ for j in JAVA:
 ma = open(main_activity()).read()
 if 'NotifyKeysPlugin' not in ma:
     ma = ma.replace('registerPlugin(SpeakPlugin.class);', 'registerPlugin(SpeakPlugin.class);\n        registerPlugin(NotifyKeysPlugin.class);', 1)
+    # calls that ring the phone may open over the lock screen (nothing else does)
+    ma = ma.replace('super.onCreate(savedInstanceState);', 'super.onCreate(savedInstanceState);\n        NotifyKeysPlugin.lockscreen(this, getIntent());', 1)
+    last = ma.rindex('}')
+    ma = ma[:last] + '''
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        NotifyKeysPlugin.lockscreen(this, intent);
+    }
+}
+'''
     open(main_activity(), 'w').write(ma)
 
 s = open(mp).read()
+for perm in ('android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.VIBRATE', 'android.permission.WAKE_LOCK'):
+    if perm not in s:
+        s = s.replace('<application', '    <uses-permission android:name="%s" />\n    <application' % perm, 1)
 if 'xmlns:tools=' not in s:
     s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
 if 'TeenzMessagingService' not in s:

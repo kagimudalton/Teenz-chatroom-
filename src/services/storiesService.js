@@ -3,6 +3,8 @@ import { db } from './firebase.js'
 import { uploadStoryMedia } from './cloudinaryService.js'
 import { logEvent } from './analyticsService.js'
 
+const tellContacts = (storyId) => { import('./pushService.js').then((m) => m.notifyPush({ type: 'story', storyId })).catch(() => {}) }
+
 const STORY_DURATION_MS = 24 * 60 * 60 * 1000
 
 export const postTextStory = async (ownerId, text, background, musicURL = null) => {
@@ -10,6 +12,7 @@ export const postTextStory = async (ownerId, text, background, musicURL = null) 
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_DURATION_MS))
   const storyRef = await addDoc(collection(db, 'stories'), { ownerId, mediaURL: null, type: 'text', text: text.trim(), background, musicURL, caption: '', createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
   logEvent('story_uploaded', { type: 'text' })
+  tellContacts(storyRef.id)
   return { storyId: storyRef.id, expiresAt }
 }
 
@@ -18,6 +21,7 @@ export const uploadStory = async (ownerId, file, type, caption = '', musicURL = 
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_DURATION_MS))
   const storyRef = await addDoc(collection(db, 'stories'), { ownerId, mediaURL, type, caption, musicURL, createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
   logEvent('story_uploaded', { type })
+  tellContacts(storyRef.id)
   return { storyId: storyRef.id, mediaURL, expiresAt }
 }
 

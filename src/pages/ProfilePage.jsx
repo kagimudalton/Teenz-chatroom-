@@ -79,113 +79,77 @@ const ProfilePage = ({ onClose }) => {
     }
   }
 
+  const Section = ({ title, hint, children }) => (
+    <section className="set-section">
+      <h3 className="set-title">{title}</h3>
+      {hint && <p className="set-hint">{hint}</p>}
+      <div className="set-card">{children}</div>
+    </section>
+  )
+
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card profile-card" onClick={e => e.stopPropagation()}>
+      <div className="modal-card profile-card set-sheet" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>👤 Edit Profile</h2>
+          <h2>You</h2>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
 
         <div className="profile-content">
-          {/* Avatar */}
-          <div className="profile-avatar-section">
+          {/* Profile header */}
+          <div className="set-hero">
             <div className="profile-avatar-wrap">
-              <UserAvatar user={userProfile} size={90} showViewer={true} />
-              <button
-                className="change-photo-btn"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-              >
+              <UserAvatar user={userProfile} size={96} showViewer={true} />
+              <button className="change-photo-btn" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                 {uploading ? '⏳' : '📷'}
               </button>
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              style={{ display: 'none' }}
-            />
+            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: 'none' }} />
+            <div className="set-hero-name">{userProfile?.username || 'You'}</div>
             <p className="profile-email">{user?.email}</p>
           </div>
 
-          {/* Username */}
-          <div className="form-group">
-            <label>Username</label>
-            <input
-              type="text"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              placeholder="Your username"
-              maxLength={20}
-            />
-            <span className="form-hint">{username.length}/20 chars</span>
-          </div>
+          <Section title="Profile">
+            <div className="form-group">
+              <label>Username</label>
+              <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="Your username" maxLength={20} />
+              <span className="form-hint">{username.length}/20 chars</span>
+            </div>
+            <div className="form-group">
+              <label>Bio</label>
+              <textarea className="bio-input" value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell people about yourself..." maxLength={100} rows={3} />
+              <span className="form-hint">{bio.length}/100 chars</span>
+            </div>
+            <button className="auth-submit-btn" onClick={handleSave} disabled={saving}>
+              {saving ? <span className="btn-spinner" /> : 'Save changes'}
+            </button>
+          </Section>
 
-          {/* Bio */}
-          <div className="form-group">
-            <label>Bio</label>
-            <textarea
-              className="bio-input"
-              value={bio}
-              onChange={e => setBio(e.target.value)}
-              placeholder="Tell people about yourself..."
-              maxLength={100}
-              rows={3}
-            />
-            <span className="form-hint">{bio.length}/100 chars</span>
-          </div>
+          <Section title="Account">
+            <AccountSwitcher />
+            <InviteBox />
+          </Section>
 
-          {/* Privacy */}
-          <div className="profile-privacy">
-            <h3>Privacy</h3>
+          <Section title="Privacy & security" hint="Your private chats are end-to-end encrypted.">
             <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={showLastSeen}
-                onChange={e => setShowLastSeen(e.target.checked)}
-              />
+              <input type="checkbox" checked={showLastSeen} onChange={e => setShowLastSeen(e.target.checked)} />
               <span className="checkmark" />
               Show last seen to others
             </label>
-          </div>
+            <SecuritySettings />
+            <E2EESettings />
+            <FindMeSettings />
+          </Section>
 
-          {/* Accounts */}
-          <AccountSwitcher />
+          <Section title="Language">
+            <TranslateLang />
+          </Section>
 
-          {/* Security */}
-          <SecuritySettings />
-
-          <E2EESettings />
-          <InviteBox />
-          <TranslateLang />
-          <FindMeSettings />
-
-          <AnnounceBox />
-
-          {/* App */}
-          <div className="security-settings">
-            <h3>App</h3>
-            <InstallAppButton variant="settings" />
-            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas animation</button>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: '.9rem' }}>
-              <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
-              Daily greeting (holidays, weekends, new week and month)
-            </label>
-            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Teenz!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Hear a voice greeting</button>
+          <Section title="Notifications">
             {isNativeApp() && (
-              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
-                try {
-                  const u = await checkForUpdate()
-                  if (u) { toast.success(`Build ${u.build} found. Downloading…`); startUpdate(u.url) } else toast.success(`You have the newest version (build ${CURRENT_BUILD})`)
-                } catch (e) { toast.error('Could not check for updates: ' + e.message) }
-              }}>⬆️ Check for updates (build {CURRENT_BUILD})</button>
-            )}
-            {isNativeApp() && (
-              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+              <button type="button" className="auth-submit-btn" onClick={async () => {
                 const r = await registerPush(user.uid)
-                if (r === 'ok') toast.success('Notifications are on for this phone') ; else toast.error(r, { duration: 9000 })
+                if (r === 'ok') toast.success('Notifications are on for this phone'); else toast.error(r, { duration: 9000 })
               }}>🔔 Turn on notifications</button>
             )}
             <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
@@ -196,25 +160,37 @@ const ProfilePage = ({ onClose }) => {
                 else toast.success(`Test sent to ${r.sent} phone(s). Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
               } catch (e) { toast.error('Test failed: ' + e.message, { duration: 12000 }) }
             }}>🧪 Send me a test notification</button>
-          </div>
+          </Section>
 
-          <DeleteAccount />
+          <Section title="App">
+            <InstallAppButton variant="settings" />
+            {isNativeApp() && (
+              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+                try {
+                  const u = await checkForUpdate()
+                  if (u) { toast.success(`Build ${u.build} found. Downloading…`); startUpdate(u.url) } else toast.success(`You have the newest version (build ${CURRENT_BUILD})`)
+                } catch (e) { toast.error('Could not check for updates: ' + e.message) }
+              }}>⬆️ Check for updates (build {CURRENT_BUILD})</button>
+            )}
+            <label className="checkbox-label" style={{ marginTop: 12 }}>
+              <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
+              <span className="checkmark" />
+              Daily greeting (holidays, weekends, new week and month)
+            </label>
+            <div className="set-row-btns">
+              <button type="button" className="set-chip-btn" onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas</button>
+              <button type="button" className="set-chip-btn" onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Teenz!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Voice greeting</button>
+            </div>
+          </Section>
 
-          {/* Sign out */}
-          <div className="security-settings">
-            <button className="signout-btn" onClick={logout}>
-              🚪 Sign out
-            </button>
-          </div>
+          <Section title="Community">
+            <AnnounceBox />
+          </Section>
 
-          {/* Save */}
-          <button
-            className="auth-submit-btn"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? <span className="btn-spinner" /> : 'Save Changes'}
-          </button>
+          <Section title="Danger zone">
+            <button className="signout-btn" onClick={logout}>🚪 Sign out</button>
+            <DeleteAccount />
+          </Section>
         </div>
       </div>
     </div>

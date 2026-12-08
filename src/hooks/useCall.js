@@ -1,3 +1,4 @@
+import { notifyPush } from '../services/pushService.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { initiateCall, answerCall, rejectCall, endCall, getLocalStream, subscribeToIncomingCalls, markCallRinging } from '../services/callService.js'
 import { startRingback, stopRingback } from '../services/ringtoneService.js'
@@ -307,6 +308,7 @@ export const useCall = () => {
         logCallMessage(conversationId, user.uid, currentReceiverIdRef.current, callType, 'completed', durationSeconds).catch(console.error)
       } else {
         logCallMessage(conversationId, user.uid, currentReceiverIdRef.current, callType, 'cancelled').catch(console.error)
+        if (callIdRef.current) notifyPush({ type: 'callCancel', callId: callIdRef.current, toUid: currentReceiverIdRef.current })
       }
     }
 

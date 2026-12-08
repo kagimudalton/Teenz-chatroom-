@@ -10,6 +10,8 @@ import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import { IconChat, IconUpdates, IconCompass, IconUser, IconSearch, IconMore, IconPencil, IconClose, IconUsers, IconPalette, IconSettings } from '../components/ui/Icons.jsx'
 import Mascot from '../components/ui/Mascot.jsx'
 import OfflineBanner from '../components/ui/OfflineBanner.jsx'
+import { getSeen, allSeen } from '../utils/seenStories.js'
+import { vibeOf } from '../utils/vibe.js'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
 import CreateGroupModal from '../components/chat/CreateGroupModal.jsx'
@@ -58,7 +60,12 @@ const ChatPage = () => {
     return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock) }
   }, [])
   const { storiesByUser } = useStories()
+  const [seenTick, setSeenTick] = useState(0)
+  useEffect(() => { const h = () => setSeenTick((n) => n + 1); window.addEventListener('teenz-story-seen', h); return () => window.removeEventListener('teenz-story-seen', h) }, [])
   const storyOwnerIds = new Set(storiesByUser.map((g) => g.user?.uid))
+  const seenSet = getSeen(user?.uid)
+  void seenTick
+  const unseenOwnerIds = new Set(storiesByUser.filter((g) => g.user?.uid !== user?.uid && !allSeen(seenSet, g.stories)).map((g) => g.user?.uid))
   const { conversations, loading: convsLoading } = useConversations()
   const { groups, loading: groupsLoading } = useGroups()
   const callHook = useCall()
@@ -407,6 +414,19 @@ const ChatPage = () => {
           ))}
         </div>
 
+        {sidebarTab === 'all' && !search && visibleChats.filter(c => c.type !== 'group').length >= 2 && (
+          <div className="orbs" aria-label="Recent people">
+            {visibleChats.filter(c => c.type !== 'group').slice(0, 10).map(({ type, data }) => (
+              <button key={data.id} type="button" className="orb" style={{ '--vibe': vibeOf(data.otherUser?.uid) }}
+                onClick={() => { setActiveChat({ type, data }); setSidebarOpen(false) }}>
+                <span className="orb-ring"><UserAvatar user={data.otherUser} size={50} /></span>
+                <PresenceDot uid={data.otherUser?.uid} />
+                <span className="orb-name">{(data.otherUser ? nameOf(data.otherUser) : '').split(' ')[0]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="conv-list">
           {visibleChats.length === 0 && !convsLoading && !groupsLoading ? (
             search ? <div className="conv-list-empty"><p>No chats match “{search}”</p></div> :
@@ -421,6 +441,7 @@ const ChatPage = () => {
               <button
                 key={data.id}
                 className={`conv-item ${isActive ? 'active' : ''}`}
+                style={{ '--vibe': vibeOf(type === 'group' ? data.id : data.otherUser?.uid) }}
                 onClick={() => {
                   const isLocked = userProfile?.security?.lockedChatIds?.includes(data.id) && !unlockedChatIds.has(data.id)
                   if (isLocked) {
@@ -439,7 +460,7 @@ const ChatPage = () => {
                       : <div style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', background: 'var(--accent-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', flexShrink: 0 }}>👥</div>
                   ) : (
                     <>
-                      <div className={storyOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring-none'}>
+                      <div className={storyOwnerIds.has(data.otherUser?.uid) ? (unseenOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring story-ring-seen') : 'story-ring-none'}>
                         <UserAvatar user={data.otherUser} size={46} showViewer={true} />
                       </div>
                       <PresenceDot uid={data.otherUser?.uid} />
@@ -480,7 +501,7 @@ const ChatPage = () => {
             <span>Chats</span>
           </button>
           <button type="button" className={`bottom-nav-btn ${mainTab === 'updates' ? 'active' : ''}`} onClick={() => setMainTab('updates')}>
-            <span className="bottom-nav-icon"><IconUpdates />{storyOwnerIds.size > 0 && <span className="bottom-nav-dot" />}</span>
+            <span className="bottom-nav-icon"><IconUpdates />{unseenOwnerIds.size > 0 && <span className="bottom-nav-dot" />}</span>
             <span>Updates</span>
           </button>
           <button type="button" className="bottom-nav-btn" onClick={() => setShowRooms(true)}>

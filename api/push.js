@@ -85,7 +85,32 @@ export default async function handler(req, res) {
       })
       return res.json({ sent: r.successCount, phones: tokens.length, errors: r.responses.filter((x) => !x.success).map((x) => x.error?.code + ': ' + x.error?.message) })
     }
-    if (b.type === 'call') {
+    if (b.type === 'callCancel') {
+      // the caller hung up before an answer: stop the ringing on the receiver's phone
+      const call = (await db.doc(`calls/${b.callId}`).get()).data()
+      if (!call || call.callerId !== senderUid || call.receiverId !== b.toUid) return res.status(403).json({ error: 'not your call' })
+      const ru = (await db.doc(`users/${b.toUid}`).get()).data() || {}
+      const tk = ru.nativeRing === true ? (ru.fcmTokens || []) : []
+      if (!tk.length) return res.json({ sent: 0 })
+      const r = await admin.messaging().sendEachForMulticast({ tokens: tk, data: { type: 'callCancel', callCancel: '1', callId: String(b.callId) }, android: { priority: 'high', ttl: 30000 } })
+      return res.json({ sent: r.successCount })
+    }
+    if (b.type === 'story') {
+      // a status was posted: tell the people who saved this person (they are the ones who can see it)
+      const st = (await db.doc(`stories/${b.storyId}`).get()).data()
+      if (!st || st.ownerId !== senderUid) return res.status(403).json({ error: 'not your status' })
+      try {
+        const saved = await db.collectionGroup('contacts').where('uid', '==', senderUid).limit(300).get()
+        targets = saved.docs.map((d) => d.ref.parent.parent?.id).filter((x) => x && x !== senderUid)
+      } catch (e) {
+        // the first time, Firebase may ask for a one-click index: the message carries the link
+        return res.json({ sent: 0, problem: 'Create the contacts index: ' + e.message })
+      }
+      body = st.type === 'text' ? '📝 posted a status' : st.type === 'video' ? '🎬 posted a status' : st.type === 'audio' ? '🎤 posted a status' : '📸 posted a status'
+      channel = 'messages'
+      ttl = 6 * 3600 * 1000
+      Object.assign(data, { storyId: b.storyId, fromUid: senderUid })
+    } else if (b.type === 'call') {
       const call = (await db.doc(`calls/${b.callId}`).get()).data()
       if (!call || call.callerId !== senderUid || call.receiverId !== b.toUid) return res.status(403).json({ error: 'not your call' })
       targets = [b.toUid]
@@ -126,7 +151,13 @@ export default async function handler(req, res) {
       const u2 = u
       // locked text + a phone that can unlock it by itself: send data only, the phone shows the real text. Otherwise a normal notification.
       const nativeText = !!encForNative && b.type !== 'group' && u2.nativeNotify === true
-      const r = await admin.messaging().sendEachForMulticast(nativeText ? {
+      // a phone with the new app rings by itself (full screen, even when the app is closed): data only
+      const nativeRing = b.type === 'call' && u2.nativeRing === true
+      const r = await admin.messaging().sendEachForMulticast(nativeRing ? {
+        tokens,
+        data: { ...data, callRing: '1', title: shownTitle, body },
+        android: { priority: 'high', ttl },
+      } : nativeText ? {
         tokens,
         data: { ...data, nativeText: '1', enc: encForNative, senderId: senderUid, title: shownTitle, body },
         android: { priority: 'high', ttl },

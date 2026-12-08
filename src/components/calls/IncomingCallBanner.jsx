@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { startRingtone, stopRingtone } from '../../services/ringtoneService.js'
+import { cancelNativeRing } from '../../services/nativeNotify.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import { PhoneAcceptIcon, PhoneDeclineIcon } from './CallIcons.jsx'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
@@ -11,6 +12,7 @@ const IncomingCallBanner = ({ call, callerUser, onAccept, onReject }) => {
 
   useEffect(() => {
     setTimeout(() => setVisible(true), 50)
+    cancelNativeRing()
     startRingtone()
 
     const timer = setInterval(() => {

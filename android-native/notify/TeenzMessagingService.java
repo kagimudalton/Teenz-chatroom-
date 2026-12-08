@@ -1,6 +1,9 @@
 package com.teenz.chatroom;
 
 import android.app.ActivityManager;
+import android.app.Notification;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -33,12 +36,61 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
     public void onMessageReceived(RemoteMessage msg) {
         Map<String, String> data = msg.getData();
         try {
+            if (data != null && "1".equals(data.get("callCancel"))) { cancelCall(); return; }
+            if (data != null && "1".equals(data.get("callRing")) && !appInForeground()) { showCall(msg, data); return; }
             if (data != null && "1".equals(data.get("nativeText")) && !appInForeground()) {
                 show(msg, data);
                 return;
             }
         } catch (Throwable t) { /* fall through to the normal handling */ }
         super.onMessageReceived(msg);
+    }
+
+    public static final int CALL_NOTIFICATION_ID = 7001;
+
+    private void cancelCall() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(CALL_NOTIFICATION_ID);
+    }
+
+    /** Incoming call while the app is closed: rings, vibrates and opens full screen, even over the lock screen. */
+    private void showCall(RemoteMessage msg, Map<String, String> data) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        String chId = "incoming_calls_v1";
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(chId) == null) {
+            NotificationChannel ch = new NotificationChannel(chId, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            ch.enableVibration(true);
+            ch.setVibrationPattern(new long[] { 0, 800, 600, 800, 600, 800, 600 });
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (open == null) return;
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        for (Map.Entry<String, String> e : data.entrySet()) open.putExtra(e.getKey(), e.getValue());
+        open.putExtra("callRing", "1");
+        open.putExtra("google.message_id", msg.getMessageId() != null ? msg.getMessageId() : "teenz-call-" + System.currentTimeMillis());
+        PendingIntent pi = PendingIntent.getActivity(this, CALL_NOTIFICATION_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String title = data.get("title") != null ? data.get("title") : "Teenz";
+        String body = data.get("body") != null ? data.get("body") : "Incoming call";
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, chId)
+                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(true)
+                .setTimeoutAfter(35000)
+                .setFullScreenIntent(pi, true)
+                .setContentIntent(pi)
+                .addAction(android.R.drawable.sym_action_call, "Answer", pi);
+        Notification n = b.build();
+        n.flags |= Notification.FLAG_INSISTENT; // keep ringing until answered, cancelled or timed out
+        nm.notify(CALL_NOTIFICATION_ID, n);
     }
 
     private boolean appInForeground() {

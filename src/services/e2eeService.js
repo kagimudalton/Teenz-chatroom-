@@ -30,6 +30,22 @@ const createDevice = async (uid) => {
   return dev
 }
 
+const waiters = new Map()
+const waitForLocal = (uid) => {
+  if (!waiters.has(uid)) {
+    waiters.set(uid, new Promise((resolve) => {
+      let tries = 0
+      const tick = async () => {
+        const d = await getLocal(uid).catch(() => null)
+        if (d || ++tries > 24) { waiters.delete(uid); resolve(d || null) } else setTimeout(tick, 250)
+      }
+      tick()
+    }))
+  }
+  return waiters.get(uid)
+}
+const localOrWait = async (uid) => (await getLocal(uid)) || (await waitForLocal(uid))
+
 const getLocal = async (uid) => {
   if (localCache.has(uid)) return localCache.get(uid)
   const d = await idbGet(`device:${uid}`)
@@ -116,7 +132,7 @@ export const peerHasKeys = async (uid) => (await getDevices(uid)).length > 0
 
 /** Lock a payload for the other person and for all of my own devices. */
 export const encryptForPeer = async (conversationId, myUid, peerUid, payload) => {
-  const me = await getLocal(myUid)
+  const me = await localOrWait(myUid)
   if (!me) throw new Error('SELF_NOT_READY')
   const [peers, mine] = await Promise.all([getDevices(peerUid), getDevices(myUid)])
   if (!peers.length) throw new Error(PEER_NO_E2EE)
@@ -130,7 +146,7 @@ export const GROUP_NO_E2EE = 'GROUP_NO_E2EE'
 
 /** Lock a payload for every device of every group member. Returns { enc, missing } where missing = members who have not updated yet (they see an 'update the app' note). */
 export const encryptForGroup = async (groupId, myUid, memberUids, payload) => {
-  const me = await getLocal(myUid)
+  const me = await localOrWait(myUid)
   if (!me) throw new Error('SELF_NOT_READY')
   const ids = [...new Set([...memberUids, myUid])]
   const lists = await Promise.all(ids.map((u) => getDevices(u)))
@@ -143,7 +159,7 @@ export const encryptForGroup = async (groupId, myUid, memberUids, payload) => {
 }
 
 export const readPayload = async (msg, viewerUid) => {
-  const me = await getLocal(viewerUid)
+  const me = await localOrWait(viewerUid)
   if (!me) throw new Error('SELF_NOT_READY')
   const senderPublic = msg.enc.from === me.deviceId ? me.publicJwk : await getDevicePublic(msg.senderId, msg.enc.from)
   return C.decryptPayload({ enc: msg.enc, aad: `${msg.conversationId || msg.groupId}|${msg.senderId}`, myDeviceId: me.deviceId, myPrivate: me.privateKey, senderPublic })

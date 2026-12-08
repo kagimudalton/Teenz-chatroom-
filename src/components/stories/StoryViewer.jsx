@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { markSeen } from '../../utils/seenStories.js'
 import { recordStoryView, getStoryViewers } from '../../services/storiesService.js'
 import { getOrCreateConversation, sendTextMessage } from '../../services/chatService.js'
 import { formatStoryExpiry } from '../../utils/helpers.js'
@@ -27,6 +28,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
   useEffect(() => {
     if (!currentStory) return
     recordStoryView(currentStory.storyId, currentUserId).catch(() => {})
+    markSeen(currentUserId, currentStory.storyId)
     setProgress(0)
 
     if (currentStory.type === 'video' || currentStory.type === 'audio') return
