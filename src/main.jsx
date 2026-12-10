@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
+import { wipeIfRequested } from './utils/wipeLocal.js'
 import { initMode } from './services/themeService.js'
 
 initMode()
@@ -47,8 +47,11 @@ if ('serviceWorker' in navigator && !isNativeApp) {
   })
 }
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-)
+// the saved offline copy is cleaned before the app opens its database (only after an explicit Sign out)
+wipeIfRequested().catch(() => {}).then(() => import('./App.jsx')).then(({ default: App }) => {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  )
+})

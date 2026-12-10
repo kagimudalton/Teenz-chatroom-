@@ -41,3 +41,28 @@ export const cancelNativeRing = () => {
 export const setScreenSecure = async (on) => {
   try { const P = getNativePlugin('NotifyKeys'); if (!P?.secure) return false; await P.secure({ on: !!on }); return true } catch { return false }
 }
+
+// ---- alarms that wake a closed / locked phone (reminders and time capsules) ----
+export const alarmId = (key) => { let h = 7; for (let i = 0; i < String(key).length; i++) h = (Math.imul(h, 31) + String(key).charCodeAt(i)) | 0; return 8000 + (Math.abs(h) % 1000000) }
+export const scheduleNativeAlarm = async (key, at, title, body) => {
+  try { const P = getNativePlugin('NotifyKeys'); if (!P?.scheduleAlarm) return false; await P.scheduleAlarm({ id: alarmId(key), at, title, body: body || '' }); return true } catch { return false }
+}
+export const cancelNativeAlarm = async (key) => {
+  try { await getNativePlugin('NotifyKeys')?.cancelAlarm?.({ id: alarmId(key) }) } catch { /* ignore */ }
+}
+
+export const alarmPermissions = async () => {
+  try { const P = getNativePlugin('NotifyKeys'); if (!P?.alarmStatus) return null; return await P.alarmStatus() } catch { return null }
+}
+export const openAlarmSettings = async (kind) => { try { await getNativePlugin('NotifyKeys')?.openAlarmSettings?.({ kind }) } catch { /* ignore */ } }
+const NEED = { notifications: 'show notifications', exact: 'ring at the exact time', fullscreen: 'light up the screen when the phone is locked' }
+/** Phone app: before the first reminder or capsule, explains what is missing and opens that settings page. Never blocks the feature. */
+export const ensureAlarmPermissions = async () => {
+  const p = await alarmPermissions()
+  if (!p) return true
+  const missing = ['notifications', 'exact', 'fullscreen'].filter((k) => p[k] === false)
+  if (!missing.length) return true
+  const ok = window.confirm(`To wake your phone on time, Teenz needs permission to: ${missing.map((k) => NEED[k]).join(', ')}.\n\nOpen the settings page now?`)
+  if (ok) await openAlarmSettings(missing[0])
+  return false
+}

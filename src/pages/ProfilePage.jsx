@@ -21,6 +21,9 @@ import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
+import PhonePermissions from '../components/chat/PhonePermissions.jsx'
+import SocialBattery from '../components/chat/SocialBattery.jsx'
+import { requestWipe } from '../utils/wipeLocal.js'
 import { speak } from '../components/ui/DailyGreeting.jsx'
 
 const ProfilePage = ({ onClose }) => {
@@ -125,6 +128,10 @@ const ProfilePage = ({ onClose }) => {
             </button>
           </Section>
 
+          <Section title="Social battery">
+            <SocialBattery />
+          </Section>
+
           <Section title="Account">
             <AccountSwitcher />
             <InviteBox />
@@ -146,6 +153,7 @@ const ProfilePage = ({ onClose }) => {
           </Section>
 
           <Section title="Notifications">
+            <PhonePermissions />
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" onClick={async () => {
                 const r = await registerPush(user.uid)
@@ -188,7 +196,7 @@ const ProfilePage = ({ onClose }) => {
           </Section>
 
           <Section title="Danger zone">
-            <button className="signout-btn" onClick={logout}>🚪 Sign out</button>
+            <button className="signout-btn" onClick={async () => { requestWipe(); try { await logout() } finally { window.location.reload() } }}>🚪 Sign out</button>
             <DeleteAccount />
           </Section>
         </div>

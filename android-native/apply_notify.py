@@ -9,7 +9,7 @@ pkg_dir = os.path.join(main, 'java/com/teenz/chatroom')
 backup = 'android/.notify-backup'
 mp = os.path.join(main, 'AndroidManifest.xml')
 gp = 'android/app/build.gradle'
-JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java']
+JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java', 'AlarmReceiver.java']
 
 def main_activity():
     c = glob.glob(os.path.join(main, 'java/**/MainActivity.java'), recursive=True)
@@ -60,7 +60,7 @@ if 'NotifyKeysPlugin' not in ma:
     open(main_activity(), 'w').write(ma)
 
 s = open(mp).read()
-for perm in ('android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.VIBRATE', 'android.permission.WAKE_LOCK'):
+for perm in ('android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.VIBRATE', 'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.SCHEDULE_EXACT_ALARM'):
     if perm not in s:
         s = s.replace('<application', '    <uses-permission android:name="%s" />\n    <application' % perm, 1)
 if 'xmlns:tools=' not in s:
@@ -71,6 +71,8 @@ if 'TeenzMessagingService' not in s:
         '    <service android:name=".TeenzMessagingService" android:exported="false">\n'
         '        <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>\n'
         '    </service>\n    </application>', 1)
+if 'AlarmReceiver' not in s:
+    s = s.replace('</application>', '    <receiver android:name=".AlarmReceiver" android:exported="false" />\n    </application>', 1)
 open(mp, 'w').write(s)
 # the app itself must be able to see Firebase Messaging (the push plugin keeps it private to itself)
 g = open(gp).read()

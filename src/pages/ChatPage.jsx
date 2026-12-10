@@ -34,6 +34,8 @@ import { isUnlockedThisSession, markUnlockedThisSession, verifyPin, lockChat, un
 import LockScreen from '../components/auth/LockScreen.jsx'
 import ProfilePhotoViewer from '../components/ui/ProfilePhotoViewer.jsx'
 import { useStories } from '../hooks/useStories.js'
+import { scheduleNativeAlarm } from '../services/nativeNotify.js'
+import { useReminders } from '../hooks/useReminders.js'
 import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
 import HolidayOverlay from '../components/ui/HolidayOverlay.jsx'
@@ -51,6 +53,7 @@ const ChatPage = () => {
   const { userProfile, user, refreshProfile } = useAuth()
   const { nameOf } = useContacts()
   useScheduledSender()
+  useReminders()
   usePresence()
   useEffect(() => {
     // phones only allow sound after the first touch, so unlock it early (needed for ringtones)
@@ -69,6 +72,15 @@ const ChatPage = () => {
   const { conversations, loading: convsLoading } = useConversations()
   const { groups, loading: groupsLoading } = useGroups()
   const callHook = useCall()
+  // a time capsule sent to me: the phone wakes up when it opens (it never shows the message text)
+  useEffect(() => {
+    for (const c of conversations || []) {
+      const lm = c.lastMessage
+      if (lm?.type === 'capsule' && lm.senderId !== user?.uid && lm.unlockAt > Date.now()) {
+        scheduleNativeAlarm('cap-' + c.id + '-' + lm.unlockAt, lm.unlockAt, '🎁 Time capsule is open', `${c.otherUser ? nameOf(c.otherUser) : 'A friend'} left you a message. Tap to read it.`)
+      }
+    }
+  }, [conversations, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const [activeChat, setActiveChat] = useState(null)
   const [showNewChat, setShowNewChat] = useState(false)
   const [showCreateGroup, setShowCreateGroup] = useState(false)
@@ -117,7 +129,7 @@ const ChatPage = () => {
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
         showMessageNotification({
           title: conv.otherUser ? nameOf(conv.otherUser) : 'New message',
-          body: conv.lastMessage.type === 'text' ? truncate(conv.lastMessage.text, 80) : `📎 ${conv.lastMessage.type}`,
+          body: conv.lastMessage.type === 'text' ? truncate(conv.lastMessage.text, 80) : (conv.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${conv.lastMessage.type}`),
           icon: conv.otherUser?.photoURL,
           tag: `conv-${conv.id}`,
           onClick: () => handleStartConversation(conv.id, conv.otherUser),
@@ -139,7 +151,7 @@ const ChatPage = () => {
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
         showMessageNotification({
           title: grp.name || 'New group message',
-          body: grp.lastMessage.type === 'text' ? truncate(grp.lastMessage.text, 80) : `📎 ${grp.lastMessage.type}`,
+          body: grp.lastMessage.type === 'text' ? truncate(grp.lastMessage.text, 80) : (grp.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${grp.lastMessage.type}`),
           icon: grp.photoURL,
           tag: `group-${grp.id}`,
           onClick: () => setActiveChat({ type: 'group', data: grp }),
@@ -478,7 +490,7 @@ const ChatPage = () => {
                   <div className="conv-bottom">
                     <span className="conv-last-msg">
                       {data.lastMessage
-                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(data.lastMessage.text, 28) : `📎 ${data.lastMessage.type}`}`
+                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(data.lastMessage.text, 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
                         : 'Say something!'}
                     </span>
                     {(data.unreadCount?.[user?.uid] || 0) > 0 && (

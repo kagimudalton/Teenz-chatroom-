@@ -283,3 +283,24 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .call-caption{max-width:560px;padding:8px 14px;border-radius:14px;background:rgba(0,0,0,.66);color:#fff;font-size:1rem;line-height:1.3;text-align:center;backdrop-filter:blur(6px)}
 .call-caption small{display:block;opacity:.65;font-size:.78rem;margin-top:2px}
 .call-caption.me{background:rgba(0,0,0,.45);font-size:.88rem;opacity:.85}
+
+/* ---- Time capsules ---- */
+.capsule.sealed{display:flex;align-items:center;gap:12px;padding:6px 4px;min-width:190px}
+.capsule-icon{font-size:2rem;animation:capsuleWobble 2.6s ease-in-out infinite}
+.capsule-when{font-size:.8rem;opacity:.7;margin-top:2px}
+.capsule-tag{font-size:.74rem;opacity:.75;margin-bottom:4px}
+.schedule-chips button.active{background:var(--accent-purple);color:var(--accent-on)}
+@keyframes capsuleWobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.capsule-icon{animation:none}}
+
+/* ---- Social battery ---- */
+.battery-box{display:flex;flex-direction:column;gap:10px}
+.battery-choices{display:flex;gap:8px}
+.battery-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;border:1px solid rgba(var(--ink),.12);background:rgba(var(--ink),.05);color:inherit;font-size:.8rem;cursor:pointer}
+.battery-btn span{font-size:1.4rem}
+.battery-btn.on{border-color:var(--accent-purple);background:color-mix(in srgb,var(--accent-purple) 18%,transparent)}
+
+/* ---- Phone permissions ---- */
+.perm-list{display:flex;flex-direction:column;gap:10px}
+.perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.perm-ok{font-size:.85rem;font-weight:700;opacity:.8;white-space:nowrap}

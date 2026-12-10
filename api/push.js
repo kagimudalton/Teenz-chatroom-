@@ -46,7 +46,7 @@ const cors = (res) => {
 
 const preview = (kind, text) => {
   if (kind === 'text') return (text || '').slice(0, 120) || 'New message'
-  const m = { image: '📷 Photo', video: '🎬 Video', audio: '🎤 Voice message', sticker: '😊 Sticker' }
+  const m = { image: '📷 Photo', video: '🎬 Video', audio: '🎤 Voice message', sticker: '😊 Sticker', capsule: '🎁 Time capsule' }
   return m[kind] || '📎 Attachment'
 }
 

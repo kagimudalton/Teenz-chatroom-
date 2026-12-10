@@ -28,6 +28,72 @@ public class NotifyKeysPlugin extends Plugin {
     @PluginMethod
     public void ping(PluginCall call) { call.resolve(); }
 
+    /** wake the phone at a set time (reminder or time capsule), even when the app is closed */
+    @PluginMethod
+    public void scheduleAlarm(PluginCall call) {
+        try {
+            int id = call.getInt("id", 0);
+            long at = call.getLong("at", 0L);
+            android.content.Context c = getContext();
+            android.content.Intent in = new android.content.Intent(c, AlarmReceiver.class);
+            in.putExtra("id", id);
+            in.putExtra("title", call.getString("title", "Teenz"));
+            in.putExtra("body", call.getString("body", ""));
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, in, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(android.content.Context.ALARM_SERVICE);
+            if (am == null || at <= System.currentTimeMillis()) { call.resolve(); return; }
+            boolean exact = android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            if (exact) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            call.resolve();
+        } catch (Throwable t) { call.reject("alarm-failed"); }
+    }
+
+    @PluginMethod
+    public void cancelAlarm(PluginCall call) {
+        try {
+            int id = call.getInt("id", 0);
+            android.content.Context c = getContext();
+            android.content.Intent in = new android.content.Intent(c, AlarmReceiver.class);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, in, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(android.content.Context.ALARM_SERVICE);
+            if (am != null) am.cancel(pi);
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
+    /** which of the permissions that wake a closed phone are on */
+    @PluginMethod
+    public void alarmStatus(PluginCall call) {
+        com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+        try {
+            android.content.Context c = getContext();
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(android.content.Context.ALARM_SERVICE);
+            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            r.put("exact", android.os.Build.VERSION.SDK_INT < 31 || (am != null && am.canScheduleExactAlarms()));
+            r.put("notifications", androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled());
+            r.put("fullscreen", android.os.Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
+        } catch (Throwable t) { r.put("exact", true); r.put("notifications", true); r.put("fullscreen", true); }
+        call.resolve(r);
+    }
+
+    /** opens the exact Android settings page for one permission: exact | notifications | fullscreen */
+    @PluginMethod
+    public void openAlarmSettings(PluginCall call) {
+        try {
+            String kind = call.getString("kind", "notifications");
+            android.content.Context c = getContext();
+            android.net.Uri pkg = android.net.Uri.parse("package:" + c.getPackageName());
+            android.content.Intent i;
+            if ("exact".equals(kind) && android.os.Build.VERSION.SDK_INT >= 31) i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
+            else if ("fullscreen".equals(kind) && android.os.Build.VERSION.SDK_INT >= 34) i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+            else i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+            call.resolve();
+        } catch (Throwable t) { call.reject("settings-failed"); }
+    }
+
     /** block screenshots and screen recording while a view-once photo or video is open */
     @PluginMethod
     public void secure(final PluginCall call) {
@@ -55,7 +121,7 @@ public class NotifyKeysPlugin extends Plugin {
     /** Only a call that rings the phone may open over the lock screen. Ordinary launches stay behind the lock. */
     public static void lockscreen(android.app.Activity a, android.content.Intent i) {
         try {
-            if (i != null && "1".equals(i.getStringExtra("callRing"))) {
+            if (i != null && ("1".equals(i.getStringExtra("callRing")) || "1".equals(i.getStringExtra("wake")))) {
                 if (android.os.Build.VERSION.SDK_INT >= 27) { a.setShowWhenLocked(true); a.setTurnScreenOn(true); }
                 else { a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON); }
             }

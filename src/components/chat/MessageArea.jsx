@@ -18,7 +18,9 @@ import FormattingToolbar from './FormattingToolbar.jsx'
 import ReportReasonPicker from './ReportReasonPicker.jsx'
 import LazyVideo from './LazyVideo.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
-import { setScreenSecure } from '../../services/nativeNotify.js'
+import { ensureAlarmPermissions, setScreenSecure } from '../../services/nativeNotify.js'
+import { addReminder } from '../../services/remindersService.js'
+import { batteryLine } from './SocialBattery.jsx'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
 import FormattedText from './FormattedText.jsx'
 import MessageReactions from './MessageReactions.jsx'
@@ -61,6 +63,8 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [forwardMsg, setForwardMsg] = useState(null)
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
   const [showSchedule, setShowSchedule] = useState(false)
+  const [nowTick, setNowTick] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNowTick(Date.now()), 15000); return () => clearInterval(t) }, [])
   const viewOnceNextRef = useRef(false)
   const [pendingMedia, setPendingMedia] = useState(null)
   const [showQuick, setShowQuick] = useState(false)
@@ -402,6 +406,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       : userStatus.isOnline
         ? 'Online'
         : formatLastSeen(userStatus.lastSeen)
+  const batt = batteryLine(userStatus.battery)
 
   const groupedMessages = groupByDate(messages)
 
@@ -428,6 +433,17 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       {contextMenu && (
         <div className="msg-context-menu" onClick={e => e.stopPropagation()}>
           <button onClick={() => { setReplyingTo(contextMenu); setContextMenu(null) }}>↩️ Reply</button>
+          <button onClick={async () => {
+            await ensureAlarmPermissions()
+            const m = contextMenu
+            const pick = window.prompt('Remind me in how many hours? (for example 1, 3 or 24)', '3')
+            const h = parseFloat(pick || '')
+            if (h > 0 && h <= 24 * 30) {
+              addReminder(user.uid, { at: Date.now() + h * 3600000, conversationId, preview: m.type === 'text' ? `${nameOf(otherUser)}: ${m.text || ''}` : `${nameOf(otherUser)} sent a ${m.type}` })
+              toast.success('Reminder set ⏰')
+            }
+            setContextMenu(null)
+          }}>⏰ Remind me</button>
           {canEditMessage(contextMenu) && (
             <button onClick={() => { setEditingMsg(contextMenu); setEditText(contextMenu.text); setContextMenu(null) }}>✏️ Edit</button>
           )}
@@ -470,7 +486,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <div>
             <div className="msg-header-name">{nameOf(otherUser)}</div>
             <div className={`msg-header-status ${userStatus.isOnline ? 'online' : ''} ${otherTyping ? 'typing' : ''}`}>
-              {otherTyping ? <>typing<span className="typing-dots"><i /><i /><i /></span></> : statusText}
+              {otherTyping ? <>typing<span className="typing-dots"><i /><i /><i /></span></> : <>{statusText}{batt && statusText ? ' · ' : ''}{batt}</>}
             </div>
           </div>
         </div>
@@ -590,7 +606,16 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                     <p className="msg-deleted-placeholder">🚫 This message was deleted</p>
                   ) : (
                     <>
-                      {msg.type === 'text' && (
+                      {msg.type === 'text' && msg.unlockAt && msg.unlockAt > nowTick && msg.senderId !== user.uid && (
+                        <div className="capsule sealed">
+                          <span className="capsule-icon">🎁</span>
+                          <div><b>Time capsule</b><div className="capsule-when">Opens {new Date(msg.unlockAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div></div>
+                        </div>
+                      )}
+                      {msg.type === 'text' && msg.unlockAt && msg.unlockAt > nowTick && msg.senderId === user.uid && (
+                        <div className="capsule-tag">🎁 Time capsule · opens {new Date(msg.unlockAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
+                      )}
+                      {msg.type === 'text' && !(msg.unlockAt && msg.unlockAt > nowTick && msg.senderId !== user.uid) && (
                         <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}>
                           <FormattedText text={msg.text} />
                           {msg.edited && <span className="msg-edited"> (edited)</span>}

@@ -31,6 +31,7 @@ export const subscribeToUserStatus = (userId, callback) => {
       isOnline: isPrivate ? false : isFreshOnline(latest),
       lastSeen: isPrivate ? null : latest.lastSeen,
       isPrivate,
+      battery: latest.battery || null,
     })
   }
   const unsub = onSnapshot(doc(db, 'users', userId), (snap) => {

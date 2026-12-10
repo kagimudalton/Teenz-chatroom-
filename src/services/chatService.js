@@ -113,13 +113,13 @@ const tryLock = async (conversationId, senderId, receiverId, payload) => {
   }
 }
 
-export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null) => {
+export const sendTextMessage = async (conversationId, senderId, receiverId, text, replyingTo = null, disappearingDuration = null, unlockAt = null) => {
   if (!text.trim()) throw new Error('Message cannot be empty.')
   if (text.length > 2000) throw new Error('Message too long.')
   const clean = text.trim()
   const enc = await tryLock(conversationId, senderId, receiverId, { text: clean, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
-  if (!enc) return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: clean, enc: null, unencrypted: true, mediaURL: null, replyTo: buildReplyTo(replyingTo), disappearingDuration })
-  return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: null, enc, mediaURL: null, replyTo: buildReplyTo(replyingTo, true), disappearingDuration })
+  if (!enc) return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: clean, enc: null, unencrypted: true, mediaURL: null, replyTo: buildReplyTo(replyingTo), disappearingDuration, unlockAt })
+  return sendMessage(conversationId, { senderId, receiverId, type: 'text', text: null, enc, mediaURL: null, replyTo: buildReplyTo(replyingTo, true), disappearingDuration, unlockAt })
 }
 
 const MAX_BYTES = { image: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, video: 64 * 1024 * 1024 }
@@ -164,7 +164,7 @@ const sendMessage = async (conversationId, messageData) => {
   const messagesRef = collection(db, 'conversations', conversationId, 'messages')
   const msgRef = doc(messagesRef)
   const expiresAt = messageData.disappearingDuration ? Date.now() + messageData.disappearingDuration : null
-  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.enc && messageData.type === 'text' ? ENC_STUB : messageData.text, mediaURL: messageData.mediaURL, enc: messageData.enc || null, unencrypted: !!messageData.unencrypted, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
+  const message = { messageId: msgRef.id, conversationId, senderId: messageData.senderId, receiverId: messageData.receiverId, type: messageData.type, text: messageData.enc && messageData.type === 'text' ? ENC_STUB : messageData.text, mediaURL: messageData.mediaURL, enc: messageData.enc || null, unencrypted: !!messageData.unencrypted, stickerId: messageData.stickerId || null, callType: messageData.callType || null, callStatus: messageData.callStatus || null, replyTo: messageData.replyTo || null, viewOnce: !!messageData.viewOnce, viewOnceOpened: false, unlockAt: messageData.unlockAt || null, status: 'sent', createdAt: serverTimestamp(), expiresAt, deletedFor: [] }
   batch.set(msgRef, message)
   const convRef = doc(db, 'conversations', conversationId)
   // message requests: the requester gets ONE message until accepted; a reply from the other person accepts it
@@ -174,13 +174,13 @@ const sendMessage = async (conversationId, messageData) => {
     if (cur.requestFrom === messageData.senderId) requestUpdate.requestSent = true
     else requestUpdate.pending = false
   }
-  batch.update(convRef, { ...requestUpdate, lastMessage: { enc: messageData.type === 'text' ? (messageData.enc || null) : null, text: messageData.type === 'text' ? (messageData.enc ? '🔒 Message' : messageData.text) : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
+  batch.update(convRef, { ...requestUpdate, lastMessage: messageData.unlockAt ? { enc: null, text: '🎁 Time capsule', type: 'capsule', unlockAt: messageData.unlockAt, senderId: messageData.senderId } : { enc: messageData.type === 'text' ? (messageData.enc || null) : null, text: messageData.type === 'text' ? (messageData.enc ? '🔒 Message' : messageData.text) : `📎 ${messageData.type}`, type: messageData.type, senderId: messageData.senderId }, lastMessageAt: serverTimestamp(), [`unreadCount.${messageData.receiverId}`]: increment(1) })
   // offline: the message already shows in the chat (with a clock) and goes out by itself later, so do not wait for the server
   const committed = batch.commit()
   if (typeof navigator !== 'undefined' && navigator.onLine === false) committed.catch((e) => console.warn('queued message failed', e))
   else await committed
   logEvent('message_sent', { type: messageData.type })
-  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.type, text: messageData.enc ? undefined : messageData.text, enc: messageData.enc && messageData.type === 'text' ? messageData.enc : undefined })
+  if (messageData.type !== 'call') notifyPush({ type: 'message', conversationId, toUid: messageData.receiverId, kind: messageData.unlockAt ? 'capsule' : messageData.type, text: messageData.enc || messageData.unlockAt ? undefined : messageData.text, enc: messageData.enc && messageData.type === 'text' && !messageData.unlockAt ? messageData.enc : undefined })
   return message
 }
 
