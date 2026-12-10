@@ -113,6 +113,7 @@ const LoginPage = () => {
                 <div className="lock-screen-icon">📩</div>
                 <h2>Check your email</h2>
                 <p>We sent a password reset link to <b>{resetEmail}</b>. It can take a few minutes — <b>check your Spam / Promotions folder</b>. If you signed up with Google, there is no password: use “Continue with Google” instead.</p>
+                <p style={{ fontSize: '.85rem', opacity: .8 }}>🔒 Your private chats are end-to-end encrypted. A new password gets you back into your account, and your old messages come back with your <b>backup passphrase</b> (the app asks for it after you sign in on a new phone). Without it, older private messages cannot be read, not even by us.</p>
                 <button className="lock-unlock-btn" onClick={() => setShowResetModal(false)}>Done</button>
               </>
             ) : (

@@ -9,6 +9,7 @@ import { checkImageNSFW } from '../../services/moderationService.js'
 import { subscribeToUserStatus, formatLastSeen, reportUser, blockUser, unblockUser } from '../../services/userService.js'
 import { formatTime, getStatusIcon, isEmojiOnly } from '../../utils/helpers.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
+import { vibeOf, vibePair } from '../../utils/vibe.js'
 import FullscreenViewer from '../ui/FullscreenViewer.jsx'
 import WallpaperPicker from './WallpaperPicker.jsx'
 import EmojiPicker from './EmojiPicker.jsx'
@@ -17,6 +18,7 @@ import FormattingToolbar from './FormattingToolbar.jsx'
 import ReportReasonPicker from './ReportReasonPicker.jsx'
 import LazyVideo from './LazyVideo.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
+import { setScreenSecure } from '../../services/nativeNotify.js'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
 import FormattedText from './FormattedText.jsx'
 import MessageReactions from './MessageReactions.jsx'
@@ -236,11 +238,17 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     }
   }
 
+  useEffect(() => {
+    if (!fullscreenMedia?.once) return
+    setScreenSecure(true)
+    return () => { setScreenSecure(false) }
+  }, [fullscreenMedia])
+
   const handleOpenViewOnce = async (msg) => {
     try {
       const url = msg.mediaURL || (msg.media ? await loadMedia(msg) : null)
       if (!url) { toast.error('This is no longer available'); return }
-      setFullscreenMedia({ url, type: msg.type })
+      setFullscreenMedia({ url, type: msg.type, once: true })
       openViewOnceMessage(conversationId, msg.id).catch(() => {})
     } catch { toast.error('Could not open this') }
   }
@@ -455,7 +463,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       )}
 
       {/* Header */}
-      <div className="msg-header">
+      <div className="msg-header" style={{ '--vibe-line': vibePair(user?.uid, otherUser?.uid) }}>
         <button className="back-to-sidebar" onClick={onBackToSidebar} />
         <div className="msg-header-user">
           <UserAvatar user={otherUser} size={38} showViewer={true} />
@@ -550,7 +558,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       )}
 
       {/* Messages */}
-      <div ref={messagesContainerRef} className="messages-container">
+      <div ref={messagesContainerRef} className="messages-container" style={{ '--vibe-them': vibeOf(otherUser?.uid), '--vibe-me': vibeOf(user?.uid) }}>
         {loading ? (
           <div className="messages-loading">Loading…</div>
         ) : messages.length === 0 ? (
@@ -653,6 +661,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
             ))}
           </div>
         ))}
+        {otherTyping && <div className="typing-bubble" aria-label="typing"><i /><i /><i /></div>}
         <div ref={bottomRef} />
       </div>
 

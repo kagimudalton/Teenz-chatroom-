@@ -9,7 +9,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
     callState, callType,
     isMuted, isCameraOff, isScreenSharing,
     localVideoRef, remoteVideoRef, remoteStreamRef,
-    callDuration, formatDuration, error, diag, remoteRinging,
+    callDuration, formatDuration, error, diag, remoteRinging, captions,
     toggleMute, toggleCamera, toggleScreenShare, hangUp,
   } = callHook
 
@@ -100,6 +100,17 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
       {error && <div className="call-error">{error}</div>}
       {diag && error && <div className="call-diag">{diag}</div>}
 
+      {captions?.on && captions.lines.length > 0 && (
+        <div className="call-captions" aria-live="polite">
+          {captions.lines.map((l) => (
+            <div key={l.id} className={`call-caption ${l.from}`}>
+              <span>{l.tr || l.text}</span>
+              {l.tr && <small>{l.text}</small>}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="call-controls">
         <div className="call-controls-row">
           <div className="call-ctrl-group">
@@ -122,6 +133,12 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
                 <ScreenShareIcon />
               </button>
               <span className="call-ctrl-label">{isScreenSharing ? 'Stop share' : 'Share screen'}</span>
+            </div>
+          )}
+          {callState === 'active' && captions && (
+            <div className="call-ctrl-group">
+              <button className={`call-ctrl-btn ${captions.on ? 'active-ctrl' : ''}`} onClick={captions.toggle} style={{ fontWeight: 800, fontSize: '.8rem' }}>CC</button>
+              <span className="call-ctrl-label">{captions.on ? 'Captions on' : 'Captions'}</span>
             </div>
           )}
           <div className="call-ctrl-group">

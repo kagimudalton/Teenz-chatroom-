@@ -8,6 +8,7 @@ import { logCallMessage } from '../services/chatService.js'
 import { generateConversationId } from '../utils/helpers.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import toast from 'react-hot-toast'
+import { useCaptions } from './useCaptions.js'
 import { startNativeShare } from '../utils/nativeScreenShare.js'
 
 export const useCall = () => {
@@ -24,6 +25,7 @@ export const useCall = () => {
   const [callDuration, setCallDuration] = useState(0)
 
   const peerConnectionRef = useRef(null)
+  const captions = useCaptions(peerConnectionRef, callState === 'active')
   const localStreamRef = useRef(null)
   const screenStreamRef = useRef(null)
   const nativeStopRef = useRef(null)
@@ -392,7 +394,7 @@ export const useCall = () => {
   }, [callState])
 
   return {
-    diag, remoteRinging,
+    diag, remoteRinging, captions,
     callState, callType, callPartner, incomingCall,
     isMuted, isCameraOff, isScreenSharing, error,
     localVideoRef, remoteVideoRef, remoteStreamRef,

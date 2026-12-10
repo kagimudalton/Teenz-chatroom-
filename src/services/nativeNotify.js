@@ -36,3 +36,8 @@ export const stopNativeNotify = async () => {
 export const cancelNativeRing = () => {
   try { Promise.resolve(getNativePlugin('NotifyKeys')?.cancelCall?.()).catch(() => {}) } catch { /* ignore */ }
 }
+
+/** Phone app: blocks screenshots and screen recording while a view-once item is open. Returns false where the phone can't (web, old build). */
+export const setScreenSecure = async (on) => {
+  try { const P = getNativePlugin('NotifyKeys'); if (!P?.secure) return false; await P.secure({ on: !!on }); return true } catch { return false }
+}

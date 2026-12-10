@@ -57,6 +57,7 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
   const callRef = doc(collection(db, 'calls'))
   const callId = callRef.id
   const peerConnection = new RTCPeerConnection(await getIceConfig())
+  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {
@@ -142,6 +143,7 @@ export const answerCall = async (callId, localStream) => {
 
   const callData = callSnap.data()
   const peerConnection = new RTCPeerConnection(await getIceConfig())
+  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {

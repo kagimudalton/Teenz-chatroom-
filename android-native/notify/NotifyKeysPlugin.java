@@ -28,6 +28,22 @@ public class NotifyKeysPlugin extends Plugin {
     @PluginMethod
     public void ping(PluginCall call) { call.resolve(); }
 
+    /** block screenshots and screen recording while a view-once photo or video is open */
+    @PluginMethod
+    public void secure(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on"));
+        try {
+            final android.app.Activity a = getActivity();
+            a.runOnUiThread(new Runnable() { public void run() {
+                try {
+                    if (on) a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                    else a.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                } catch (Throwable t) { /* ignore */ }
+            } });
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
     /** the call screen is up: stop the phone's own ringing notification */
     @PluginMethod
     public void cancelCall(PluginCall call) {

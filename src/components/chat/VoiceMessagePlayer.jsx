@@ -39,7 +39,10 @@ const VoiceMessagePlayer = ({ mediaURL }) => {
   const [isPlaying, setIsPlaying] = useState(false)
   const [progress, setProgress] = useState(0) // 0 to 1
   const [duration, setDuration] = useState(0)
+  const [speed, setSpeed] = useState(1)
   const audioRef = useRef(null)
+  const waveRef = useRef(null)
+  const dragRef = useRef(false)
   const rafRef = useRef(null)
   const mountedRef = useRef(true)
 
@@ -67,6 +70,7 @@ const VoiceMessagePlayer = ({ mediaURL }) => {
     const audio = audioRef.current
     if (!audio) return
     if (audio.paused) {
+      audio.playbackRate = speed
       audio.play()
       setIsPlaying(true)
       rafRef.current = requestAnimationFrame(tick)
@@ -87,11 +91,23 @@ const VoiceMessagePlayer = ({ mediaURL }) => {
     cancelAnimationFrame(rafRef.current)
   }
 
-  const handleSeek = (index) => {
+  const seekTo = (clientX) => {
     const audio = audioRef.current
-    if (!audio || !duration) return
-    audio.currentTime = (index / BAR_COUNT) * duration
-    setProgress(index / BAR_COUNT)
+    const el = waveRef.current
+    if (!audio || !el || !duration) return
+    const r = el.getBoundingClientRect()
+    const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width))
+    audio.currentTime = f * duration
+    setProgress(f)
+  }
+  const onDown = (e) => { dragRef.current = true; try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ } seekTo(e.clientX) }
+  const onMove = (e) => { if (dragRef.current) seekTo(e.clientX) }
+  const onUp = () => { dragRef.current = false }
+
+  const cycleSpeed = () => {
+    const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1
+    setSpeed(next)
+    if (audioRef.current) audioRef.current.playbackRate = next
   }
 
   const formatDuration = (secs) => {
@@ -115,17 +131,18 @@ const VoiceMessagePlayer = ({ mediaURL }) => {
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={handleEnded}
       />
-      <div className="audio-waveform">
+      <div className="audio-waveform scrub" ref={waveRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ touchAction: 'none' }}>
         {peaks.map((h, i) => (
           <div
             key={i}
-            className={`waveform-bar ${i <= activeBarIndex && isPlaying ? 'played' : ''} ${i <= activeBarIndex && !isPlaying && progress > 0 ? 'played' : ''}`}
+            className={`waveform-bar ${i <= activeBarIndex && (isPlaying || progress > 0) ? 'played' : ''}`}
             style={{ height: `${h}%` }}
-            onClick={() => handleSeek(i)}
           />
         ))}
+        <span className="scrub-knob" style={{ left: `${progress * 100}%` }} />
       </div>
-      <span className="audio-duration">{formatDuration(duration)}</span>
+      <span className="audio-duration">{isPlaying || progress > 0 ? formatDuration(progress * duration) : formatDuration(duration)}</span>
+      <button type="button" className="audio-speed" onClick={cycleSpeed} title="Playback speed">{speed}×</button>
     </div>
   )
 }
