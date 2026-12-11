@@ -2,7 +2,7 @@ import { doc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore'
 import { db, auth } from './firebase.js'
 import { isNativeApp, getNativePlugin } from '../utils/platform.js'
 
-const API_BASE = import.meta.env.VITE_PUSH_API_BASE || (isNativeApp() ? 'https://teenz-chatroom.vercel.app' : '')
+import { apiBase } from '../utils/apiBase.js'
 let currentToken = null
 
 const plugin = () => getNativePlugin('PushNotifications')
@@ -51,19 +51,27 @@ export const unregisterPush = async (uid) => {
 /** Sends a test notification to my own phone(s) and tells me what happened. */
 export const sendTestPush = async () => {
   const t = await auth.currentUser.getIdToken()
-  const res = await fetch(`${API_BASE}/api/push`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ type: 'test' }) })
+  const res = await fetch(`${apiBase()}/api/push`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ type: 'test' }) })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Server error ${res.status}`)
   return data
 }
 
 /** Ask the server to push an alert to the receiver. Never blocks or breaks sending. */
+const remember = (msg) => { try { localStorage.setItem('teenz_push_last', JSON.stringify({ at: Date.now(), msg })) } catch { /* ignore */ } }
+export const lastPushProblem = () => { try { return JSON.parse(localStorage.getItem('teenz_push_last') || 'null') } catch { return null } }
 export const notifyPush = (payload) => {
   const user = auth.currentUser
   if (!user) return
-  user.getIdToken().then((t) => fetch(`${API_BASE}/api/push`, {
+  user.getIdToken().then((t) => fetch(`${apiBase()}/api/push`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
     body: JSON.stringify(payload),
-  })).catch(() => {})
+  })).then(async (res) => {
+    if (!res) return
+    const d = await res.json().catch(() => ({}))
+    if (!res.ok) remember(`Server said ${res.status}: ${d.error || ''}`)
+    else if (d.problem) remember(d.problem)
+    else try { localStorage.removeItem('teenz_push_last') } catch { /* ignore */ }
+  }).catch((e) => remember(`Could not reach the server (${e?.message || 'network'})`))
 }

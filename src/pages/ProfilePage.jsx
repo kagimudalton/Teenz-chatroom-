@@ -21,6 +21,7 @@ import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
+import NotificationDoctor from '../components/chat/NotificationDoctor.jsx'
 import PhonePermissions from '../components/chat/PhonePermissions.jsx'
 import SocialBattery from '../components/chat/SocialBattery.jsx'
 import { requestWipe } from '../utils/wipeLocal.js'
@@ -34,6 +35,7 @@ const ProfilePage = ({ onClose }) => {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef(null)
+  const [showDoctor, setShowDoctor] = useState(false)
 
   const handleSave = async () => {
     if (!username.trim()) { toast.error('Username cannot be empty'); return }
@@ -92,6 +94,7 @@ const ProfilePage = ({ onClose }) => {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
+      {showDoctor && <NotificationDoctor onClose={() => setShowDoctor(false)} />}
       <div className="modal-card profile-card set-sheet" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>You</h2>
@@ -153,6 +156,7 @@ const ProfilePage = ({ onClose }) => {
           </Section>
 
           <Section title="Notifications">
+            <button type="button" className="auth-submit-btn" onClick={() => setShowDoctor(true)}>🩺 Fix notifications</button>
             <PhonePermissions />
             {isNativeApp() && (
               <button type="button" className="auth-submit-btn" onClick={async () => {

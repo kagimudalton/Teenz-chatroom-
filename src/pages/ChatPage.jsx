@@ -10,6 +10,10 @@ import GroupMessageArea from '../components/chat/GroupMessageArea.jsx'
 import { IconChat, IconUpdates, IconCompass, IconUser, IconSearch, IconMore, IconPencil, IconClose, IconUsers, IconPalette, IconSettings } from '../components/ui/Icons.jsx'
 import Mascot from '../components/ui/Mascot.jsx'
 import OfflineBanner from '../components/ui/OfflineBanner.jsx'
+import PinModal from '../components/chat/PinModal.jsx'
+import { getLocked, lockChat, unlockChat, hasPin } from '../services/chatLock.js'
+import toast from 'react-hot-toast'
+import { previewText } from '../utils/plan.js'
 import { getSeen, allSeen } from '../utils/seenStories.js'
 import { vibeOf } from '../utils/vibe.js'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
@@ -129,7 +133,7 @@ const ChatPage = () => {
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
         showMessageNotification({
           title: conv.otherUser ? nameOf(conv.otherUser) : 'New message',
-          body: conv.lastMessage.type === 'text' ? truncate(conv.lastMessage.text, 80) : (conv.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${conv.lastMessage.type}`),
+          body: conv.lastMessage.type === 'text' ? truncate(previewText(conv.lastMessage.text), 80) : (conv.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${conv.lastMessage.type}`),
           icon: conv.otherUser?.photoURL,
           tag: `conv-${conv.id}`,
           onClick: () => handleStartConversation(conv.id, conv.otherUser),
@@ -151,7 +155,7 @@ const ChatPage = () => {
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
         showMessageNotification({
           title: grp.name || 'New group message',
-          body: grp.lastMessage.type === 'text' ? truncate(grp.lastMessage.text, 80) : (grp.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${grp.lastMessage.type}`),
+          body: grp.lastMessage.type === 'text' ? truncate(previewText(grp.lastMessage.text), 80) : (grp.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${grp.lastMessage.type}`),
           icon: grp.photoURL,
           tag: `group-${grp.id}`,
           onClick: () => setActiveChat({ type: 'group', data: grp }),
@@ -177,9 +181,23 @@ const ChatPage = () => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [lockTick, setLockTick] = useState(0)
+  const [pinAsk, setPinAsk] = useState(null) // { then: () => void }
+  const [vaultOpen, setVaultOpen] = useState(false)
+  useEffect(() => { const h = () => setLockTick((n) => n + 1); window.addEventListener('teenz-locks', h); return () => window.removeEventListener('teenz-locks', h) }, [])
+  useEffect(() => { if (sidebarTab !== 'locked') setVaultOpen(false) }, [sidebarTab])
+  useEffect(() => { // lock again when the app goes to the background
+    const h = () => { if (document.hidden) { setVaultOpen(false); setSidebarTab((t) => (t === 'locked' ? 'all' : t)) } }
+    document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h)
+  }, [])
+  const lockedSet = getLocked(user?.uid)
+  void lockTick
+  const isLocked = (item) => lockedSet.has(item.data.id)
   const isUnread = (item) => (item.data.unreadCount?.[user?.uid] || 0) > 0
   const isArchived = (item) => (item.data.archivedFor || []).includes(user?.uid)
   const visibleChats = allChats.filter(item => {
+    if (sidebarTab === 'locked') return vaultOpen && isLocked(item)
+    if (isLocked(item)) return false
     if (sidebarTab === 'archived') return isArchived(item)
     if (isArchived(item)) return false
     if (sidebarTab === 'unread') return isUnread(item)
@@ -191,7 +209,7 @@ const ChatPage = () => {
     const name = item.type === 'group' ? (item.data.name || '') : (item.data.otherUser ? nameOf(item.data.otherUser) : '')
     return String(name).toLowerCase().includes(q)
   })
-  const totalUnreadCount = allChats.filter(item => !isArchived(item) && isUnread(item)).length
+  const totalUnreadCount = allChats.filter(item => !isLocked(item) && !isArchived(item) && isUnread(item)).length
   const totalArchivedCount = allChats.filter(item => isArchived(item) && isUnread(item)).length
 
   const [archiveContextMenu, setArchiveContextMenu] = useState(null) // { type, data }
@@ -280,11 +298,21 @@ const ChatPage = () => {
 
   return (
     <div className="chat-page">
+      {pinAsk && <PinModal uid={user.uid} onClose={() => setPinAsk(null)} onDone={() => { const t = pinAsk.then; setPinAsk(null); t() }} />}
       {archiveContextMenu && (
         <div className="conv-context-overlay" onClick={() => setArchiveContextMenu(null)}>
           <div className="conv-context-menu" onClick={e => e.stopPropagation()}>
             <button onClick={() => handleToggleArchive(archiveContextMenu)}>
               {(archiveContextMenu.data.archivedFor || []).includes(user.uid) ? '📤 Unarchive chat' : '🗄️ Archive chat'}
+            </button>
+            <button onClick={() => {
+              const it = archiveContextMenu
+              setArchiveContextMenu(null)
+              if (isLocked(it)) { unlockChat(user.uid, it.data.id); return }
+              const doLock = () => { lockChat(user.uid, it.data.id); if (activeChat?.data?.id === it.data.id) setActiveChat(null); toast.success('Chat locked 🔒 Find it under the Locked tab') }
+              if (hasPin(user.uid)) doLock(); else setPinAsk({ then: doLock })
+            }}>
+              {isLocked(archiveContextMenu) ? '🔓 Remove lock' : '🔒 Lock chat'}
             </button>
             <button onClick={() => setArchiveContextMenu(null)}>✕ Close</button>
           </div>
@@ -417,8 +445,8 @@ const ChatPage = () => {
         ) : (
         <>
         <div className="filter-chips" role="tablist">
-          {[['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['archived', 'Archived']].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={sidebarTab === id} className={`chip ${sidebarTab === id ? 'active' : ''}`} onClick={() => setSidebarTab(id)}>
+          {[['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['archived', 'Archived'], ...(lockedSet.size ? [['locked', '🔒 Locked']] : [])].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={sidebarTab === id} className={`chip ${sidebarTab === id ? 'active' : ''}`} onClick={() => { if (id === 'locked' && !vaultOpen) setPinAsk({ then: () => { setVaultOpen(true); setSidebarTab('locked') } }); else setSidebarTab(id) }}>
               {label}
               {id === 'unread' && totalUnreadCount > 0 && <span className="chip-count">{totalUnreadCount}</span>}
               {id === 'archived' && totalArchivedCount > 0 && <span className="chip-count">{totalArchivedCount}</span>}
@@ -445,7 +473,7 @@ const ChatPage = () => {
             sidebarTab === 'all' ? <WelcomeCard onRooms={() => setShowRooms(true)} onFind={() => setShowNewChat(true)} /> :
             <div className="conv-list-empty">
               <Mascot mood="think" size="4.5rem" />
-              <p>{sidebarTab === 'unread' ? 'No unread chats' : sidebarTab === 'groups' ? 'No groups yet' : sidebarTab === 'archived' ? 'No archived chats' : 'No chats yet!'}</p>
+              <p>{sidebarTab === 'unread' ? 'No unread chats' : sidebarTab === 'groups' ? 'No groups yet' : sidebarTab === 'archived' ? 'No archived chats' : sidebarTab === 'locked' ? 'No locked chats' : 'No chats yet!'}</p>
             </div>
           ) : visibleChats.map(({ type, data }) => {
             const isActive = activeChat?.data?.id === data.id
@@ -490,7 +518,7 @@ const ChatPage = () => {
                   <div className="conv-bottom">
                     <span className="conv-last-msg">
                       {data.lastMessage
-                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(data.lastMessage.text, 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
+                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(previewText(data.lastMessage.text), 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
                         : 'Say something!'}
                     </span>
                     {(data.unreadCount?.[user?.uid] || 0) > 0 && (

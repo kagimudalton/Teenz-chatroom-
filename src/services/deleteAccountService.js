@@ -3,7 +3,7 @@ import { auth } from './firebase.js'
 import { isNativeApp, getNativePlugin } from '../utils/platform.js'
 import { removeSavedAccount } from './accountsService.js'
 
-const API_BASE = import.meta.env.VITE_PUSH_API_BASE || (isNativeApp() ? 'https://teenz-chatroom.vercel.app' : '')
+import { apiBase } from '../utils/apiBase.js'
 
 export const usesPassword = () => auth.currentUser?.providerData?.some((p) => p.providerId === 'password')
 
@@ -24,7 +24,7 @@ export const deleteMyAccount = async (password) => {
   }
   const token = await user.getIdToken(true)
   const uid = user.uid
-  const res = await fetch(`${API_BASE}/api/delete-account`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' })
+  const res = await fetch(`${apiBase()}/api/delete-account`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Server error ${res.status}`)
   try { removeSavedAccount(uid) } catch { /* ignore */ }

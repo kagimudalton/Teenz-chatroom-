@@ -93,6 +93,11 @@ service cloud.firestore {
         allow update, delete: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
           || get(/databases/$(database)/documents/groups/$(gid)).data.get('isPublic', false) == true);
       }
+      // study room: one shared focus timer per group
+      match /focus/{docId} {
+        allow read, write: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
+          || get(/databases/$(database)/documents/groups/$(gid)).data.get('isPublic', false) == true);
+      }
     }
     // opt-in public directory: each person controls only their own card
     match /discover/{uid} {

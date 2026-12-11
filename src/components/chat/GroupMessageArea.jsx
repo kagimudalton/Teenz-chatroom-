@@ -12,6 +12,10 @@ import EmojiPicker from './EmojiPicker.jsx'
 import GroupInfoModal from './GroupInfoModal.jsx'
 import StickerPicker, { StickerView } from './StickerPicker.jsx'
 import FormattingToolbar from './FormattingToolbar.jsx'
+import FocusBar from './FocusBar.jsx'
+import PlanCard from './PlanCard.jsx'
+import PlanModal from './PlanModal.jsx'
+import { isPlan } from '../../utils/plan.js'
 import FormattedText from './FormattedText.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
 import VoiceMessagePlayer from './VoiceMessagePlayer.jsx'
@@ -33,6 +37,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const typingTimeoutRef = useRef(null)
   const [showMenu, setShowMenu] = useState(false)
   const [showMediaMenu, setShowMediaMenu] = useState(false)
+  const [showPlan, setShowPlan] = useState(false)
   const [showStickers, setShowStickers] = useState(false)
   const [showDisappearingMenu, setShowDisappearingMenu] = useState(false)
   const [showGroupInfo, setShowGroupInfo] = useState(false)
@@ -258,6 +263,8 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
         )}
       </div>
 
+      <FocusBar groupId={group.id} user={user} name={userProfile?.username || 'Someone'} announce={(t) => sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', t, 'text', null, null, group.disappearingDuration).catch(() => {})} />
+
       {/* Messages */}
       <div ref={messagesContainerRef} className="messages-container">
         <div className="e2ee-note" style={{ textAlign: 'center', fontSize: '.78rem', opacity: .75, padding: '8px 14px', margin: '6px auto 2px', maxWidth: 420 }}>
@@ -274,7 +281,8 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
                   <div key={msg.id} className={`msg-bubble-wrap ${isMine ? 'mine' : 'theirs'}`}>
                     <div className={`msg-bubble ${isMine ? 'mine' : 'theirs'} ${msg.type}`}>
                       {!isMine && <div className="group-msg-sender">{msg.senderName}</div>}
-                      {msg.type === 'text' && <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}><FormattedText text={msg.text} /></p>}
+                      {msg.type === 'text' && isPlan(msg.text) && <PlanCard msg={msg} text={msg.text} collectionPath={`groups/${group.id}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} />}
+                      {msg.type === 'text' && !isPlan(msg.text) && <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}><FormattedText text={msg.text} /></p>}
                       {msg.type === 'image' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>}
                       {msg.type === 'image' && !(msg.media && !msg.mediaURL) && <img src={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
                       {msg.type === 'video' && msg.media && !msg.mediaURL && !videoUrls[msg.id] && (
@@ -323,6 +331,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           onSend={(f) => { const t = pendingMedia.type; setPendingMedia(null); handleMedia(f, t) }}
         />
       )}
+      {showPlan && <PlanModal onClose={() => setShowPlan(false)} onSend={async (t) => warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', t, 'text', null, null, group.disappearingDuration))} />}
       <form className="msg-input-bar" onSubmit={handleSend}>
         <div className="media-menu-wrap">
           <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
@@ -332,6 +341,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
               <button type="button" onClick={() => { videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
               <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}>⚡ Quick replies</button>
               <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
+              <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}>📅 Plan it</button>
             </div>
           )}
         </div>

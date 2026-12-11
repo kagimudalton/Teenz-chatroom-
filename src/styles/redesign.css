@@ -304,3 +304,38 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .perm-list{display:flex;flex-direction:column;gap:10px}
 .perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .perm-ok{font-size:.85rem;font-weight:700;opacity:.8;white-space:nowrap}
+
+/* ---- Plan it cards ---- */
+.plan-card{min-width:230px;max-width:290px;display:flex;flex-direction:column;gap:6px}
+.plan-q{font-weight:800;font-size:1rem;margin-bottom:2px}
+.plan-opt{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--ink),.18);background:rgba(var(--ink),.06);color:inherit;font-size:.92rem;cursor:pointer}
+.plan-opt.mine{border-color:var(--accent-purple)}
+.plan-opt.win{border-color:#2fbf71;background:rgba(47,191,113,.16)}
+.plan-bar{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--accent-purple) 22%,transparent);transition:width .35s ease;z-index:0}
+.plan-label,.plan-count{position:relative;z-index:1}
+.plan-count{font-weight:800;opacity:.8}
+.plan-lock{padding:9px 12px;border-radius:999px;border:0;background:var(--accent-purple);color:var(--accent-on);font-weight:800;cursor:pointer}
+.plan-hint{font-size:.72rem;opacity:.6;text-align:center}
+.plan-time{position:relative;display:flex;align-items:center;justify-content:center;width:42px;border-radius:12px;background:rgba(var(--ink),.08);cursor:pointer;overflow:hidden}
+.plan-time input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+
+/* ---- Study rooms ---- */
+.focus-bar{padding:8px 14px;border-bottom:1px solid var(--border);background:rgba(var(--ink),.04)}
+.focus-bar.idle{padding:4px 14px}
+.focus-start{background:none;border:0;color:var(--text-secondary);font-size:.82rem;padding:4px 0;cursor:pointer}
+.focus-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.focus-time{font-weight:800;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.focus-topic{flex:1;min-width:120px;font-size:.84rem;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus-bar button{padding:5px 12px;border-radius:999px;border:1px solid rgba(var(--ink),.2);background:rgba(var(--ink),.06);color:inherit;font-weight:700;font-size:.78rem;cursor:pointer}
+.focus-bar button.go{background:var(--accent-purple);color:var(--accent-on);border-color:transparent}
+.focus-track{height:4px;border-radius:4px;background:rgba(var(--ink),.12);margin-top:8px;overflow:hidden}
+.focus-track i{display:block;height:100%;background:var(--accent-purple);transition:width 1s linear}
+.focus-people{font-size:.74rem;opacity:.65;margin-top:6px}
+.focus-bar.done{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.84rem}
+.focus-new{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.focus-choices{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ---- Notification doctor ---- */
+.doc-row{padding:10px 12px;border-radius:14px;font-size:.88rem;line-height:1.35;background:rgba(var(--ink),.06);border-left:4px solid rgba(var(--ink),.3)}
+.doc-row.ok{border-left-color:#2fbf71}.doc-row.bad{border-left-color:#ff5a5f;background:rgba(255,90,95,.08)}.doc-row.warn{border-left-color:#f5a623}
+.doc-row div{opacity:.85;margin-top:3px}

@@ -128,6 +128,10 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
                     (from + "|" + me.deviceId).getBytes(StandardCharsets.UTF_8),
                     (data.get("conversationId") + "|" + data.get("senderId")).getBytes(StandardCharsets.UTF_8));
             String text = new JSONObject(new String(plain, StandardCharsets.UTF_8)).optString("text", "");
+            // a "Plan it" card travels as text with a hidden marker: show its question, not the raw code
+            if (text.startsWith("\u2063PLAN\u2063")) {
+                try { text = "\uD83D\uDCC5 Plan: " + new JSONObject(text.substring(6)).optString("q", ""); } catch (Throwable t) { text = "\uD83D\uDCC5 Plan"; }
+            }
             return text.isEmpty() ? null : text;
         } catch (Throwable t) { return null; }
     }
