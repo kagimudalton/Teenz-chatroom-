@@ -73,7 +73,7 @@ const NotificationDoctor = ({ onClose }) => {
               : /permission|PERMISSION_DENIED|auth/i.test(e) ? 'Firebase refused the server. Enable "Firebase Cloud Messaging API" in Google Cloud for this project, and use a service account from the same project.'
               : 'See the message above.'
             bad('Test notification', `Google said: ${e}. ${hint}`)
-          } else ok('Test notification', `Sent to ${r.sent} phone(s). Close the app now: it should arrive within seconds. If it does not, set battery to "Unrestricted" (below).`)
+          } else ok('Test notification', `Sent to ${r.sent} phone(s)${r.removedOld ? ` and cleaned out ${r.removedOld} old one(s) from earlier installs` : ''}. Close the app now: it should arrive within seconds. If it does not, set battery to "Unrestricted" (below).`)
         } catch (e) { bad('Test notification', e.message) }
       }
 

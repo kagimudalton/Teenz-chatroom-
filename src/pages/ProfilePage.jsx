@@ -169,7 +169,7 @@ const ProfilePage = ({ onClose }) => {
                 const r = await sendTestPush()
                 if (r.problem) toast.error(r.problem, { duration: 10000 })
                 else if (r.errors?.length) toast.error(`Sent ${r.sent}/${r.phones}. Google said: ${r.errors[0]}`, { duration: 12000 })
-                else toast.success(`Test sent to ${r.sent} phone(s). Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
+                else toast.success(`Test sent to ${r.sent} phone(s)${r.removedOld ? `, cleaned ${r.removedOld} old one(s)` : ''}. Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
               } catch (e) { toast.error('Test failed: ' + e.message, { duration: 12000 }) }
             }}>🧪 Send me a test notification</button>
           </Section>

@@ -83,7 +83,11 @@ export default async function handler(req, res) {
         tokens, notification: { title: 'Teenz Chat', body: 'Test notification ✅ it works' }, data: { type: 'test' },
         android: { priority: 'high', notification: { channelId: 'messages', sound: 'default' } },
       })
-      return res.json({ sent: r.successCount, phones: tokens.length, errors: r.responses.filter((x) => !x.success).map((x) => x.error?.code + ': ' + x.error?.message) })
+      // old phones (reinstalled app, replaced phone) are dead addresses: remove them so they stop causing errors
+      const dead = tokens.filter((_, i) => !r.responses[i].success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test(r.responses[i].error?.code || ''))
+      if (dead.length) await db.doc(`users/${senderUid}`).update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) })
+      const other = r.responses.filter((x, i) => !x.success && !dead.includes(tokens[i])).map((x) => x.error?.code + ': ' + x.error?.message)
+      return res.json({ sent: r.successCount, phones: tokens.length, removedOld: dead.length, errors: other })
     }
     if (b.type === 'callCancel') {
       // the caller hung up before an answer: stop the ringing on the receiver's phone
