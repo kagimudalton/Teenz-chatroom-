@@ -66,3 +66,8 @@ export const ensureAlarmPermissions = async () => {
   if (ok) await openAlarmSettings(missing[0])
   return false
 }
+
+/** the id of a call declined from the notification while the app was closed (or '') */
+export const takeDeclinedCall = async () => {
+  try { const r = await getNativePlugin('NotifyKeys')?.takeDeclinedCall?.(); return r?.callId || '' } catch { return '' }
+}

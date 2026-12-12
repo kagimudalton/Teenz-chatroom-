@@ -73,6 +73,9 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
         open.putExtra("callRing", "1");
         open.putExtra("google.message_id", msg.getMessageId() != null ? msg.getMessageId() : "teenz-call-" + System.currentTimeMillis());
         PendingIntent pi = PendingIntent.getActivity(this, CALL_NOTIFICATION_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent decline = new Intent(this, CallDeclineReceiver.class);
+        decline.putExtra("callId", data.get("callId") != null ? data.get("callId") : "");
+        PendingIntent declinePi = PendingIntent.getBroadcast(this, CALL_NOTIFICATION_ID + 1, decline, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String title = data.get("title") != null ? data.get("title") : "Teenz";
         String body = data.get("body") != null ? data.get("body") : "Incoming call";
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, chId)
@@ -87,7 +90,8 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
                 .setTimeoutAfter(35000)
                 .setFullScreenIntent(pi, true)
                 .setContentIntent(pi)
-                .addAction(android.R.drawable.sym_action_call, "Answer", pi);
+                .addAction(android.R.drawable.sym_action_call, "Answer", pi)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", declinePi);
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT; // keep ringing until answered, cancelled or timed out
         nm.notify(CALL_NOTIFICATION_ID, n);

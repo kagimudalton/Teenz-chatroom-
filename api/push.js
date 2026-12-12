@@ -106,6 +106,7 @@ export default async function handler(req, res) {
       try {
         const saved = await db.collectionGroup('contacts').where('uid', '==', senderUid).limit(300).get()
         targets = saved.docs.map((d) => d.ref.parent.parent?.id).filter((x) => x && x !== senderUid)
+          .filter((x) => !(st.hideFrom || []).includes(x) && (!Array.isArray(st.visibleTo) || st.visibleTo.includes(x)))
       } catch (e) {
         // the first time, Firebase may ask for a one-click index: the message carries the link
         return res.json({ sent: 0, problem: 'Create the contacts index: ' + e.message })

@@ -9,6 +9,7 @@ import { generateConversationId } from '../utils/helpers.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import toast from 'react-hot-toast'
 import { useCaptions } from './useCaptions.js'
+import { takeDeclinedCall } from '../services/nativeNotify.js'
 import { startNativeShare } from '../utils/nativeScreenShare.js'
 
 export const useCall = () => {
@@ -45,7 +46,11 @@ export const useCall = () => {
 
   useEffect(() => {
     if (!user) return
-    const unsubscribe = subscribeToIncomingCalls(user.uid, (call) => {
+    const unsubscribe = subscribeToIncomingCalls(user.uid, async (call) => {
+      // declined from the notification while the app was closed: tell the caller, never show the banner
+      const declined = await takeDeclinedCall()
+      if (declined) rejectCall(declined, 'declined').catch(() => {})
+      if (declined && declined === call.callId) return
       if (callState === 'idle') {
         setIncomingCall(call)
         setCallState('incoming')

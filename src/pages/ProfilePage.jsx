@@ -21,6 +21,7 @@ import DeleteAccount from '../components/chat/DeleteAccount.jsx'
 import { checkForUpdate, startUpdate, CURRENT_BUILD } from '../services/updateService.js'
 import { isNativeApp } from '../utils/platform.js'
 import { isGreetingEnabled, setGreetingEnabled } from '../services/holidayService.js'
+import StatusPrivacy from '../components/chat/StatusPrivacy.jsx'
 import NotificationDoctor from '../components/chat/NotificationDoctor.jsx'
 import PhonePermissions from '../components/chat/PhonePermissions.jsx'
 import SocialBattery from '../components/chat/SocialBattery.jsx'
@@ -149,6 +150,7 @@ const ProfilePage = ({ onClose }) => {
             <SecuritySettings />
             <E2EESettings />
             <FindMeSettings />
+            <StatusPrivacy />
           </Section>
 
           <Section title="Language">

@@ -5,12 +5,24 @@ import { logEvent } from './analyticsService.js'
 
 const tellContacts = (storyId) => { import('./pushService.js').then((m) => m.notifyPush({ type: 'story', storyId })).catch(() => {}) }
 
+// Who may see a new status: decided when it is posted, from the poster's Status privacy setting.
+const audienceFields = async (ownerId) => {
+  try {
+    const p = ((await getDoc(doc(db, 'users', ownerId))).data() || {}).statusPrivacy || {}
+    const out = { hideFrom: Array.isArray(p.hideFrom) ? p.hideFrom.slice(0, 200) : [] }
+    if (p.mode === 'mutual') out.visibleTo = (await getDocs(collection(db, 'users', ownerId, 'contacts'))).docs.map((d) => d.id)
+    return out
+  } catch { return {} }
+}
+export const canSeeStory = (story, viewerId) => story.ownerId === viewerId
+  || (!(story.hideFrom || []).includes(viewerId) && (!Array.isArray(story.visibleTo) || story.visibleTo.includes(viewerId)))
+
 const STORY_DURATION_MS = 24 * 60 * 60 * 1000
 
 export const postTextStory = async (ownerId, text, background, musicURL = null) => {
   if (!text.trim()) throw new Error('Status text cannot be empty.')
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_DURATION_MS))
-  const storyRef = await addDoc(collection(db, 'stories'), { ownerId, mediaURL: null, type: 'text', text: text.trim(), background, musicURL, caption: '', createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
+  const storyRef = await addDoc(collection(db, 'stories'), { ...(await audienceFields(ownerId)), ownerId, mediaURL: null, type: 'text', text: text.trim(), background, musicURL, caption: '', createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
   logEvent('story_uploaded', { type: 'text' })
   tellContacts(storyRef.id)
   return { storyId: storyRef.id, expiresAt }
@@ -19,7 +31,7 @@ export const postTextStory = async (ownerId, text, background, musicURL = null) 
 export const uploadStory = async (ownerId, file, type, caption = '', musicURL = null) => {
   const mediaURL = await uploadStoryMedia(file, type)
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_DURATION_MS))
-  const storyRef = await addDoc(collection(db, 'stories'), { ownerId, mediaURL, type, caption, musicURL, createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
+  const storyRef = await addDoc(collection(db, 'stories'), { ...(await audienceFields(ownerId)), ownerId, mediaURL, type, caption, musicURL, createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
   logEvent('story_uploaded', { type })
   tellContacts(storyRef.id)
   return { storyId: storyRef.id, mediaURL, expiresAt }
@@ -51,7 +63,7 @@ export const subscribeToStories = (viewerId, contactIds, callback) => {
   return onSnapshot(q, async (snapshot) => {
     const stories = snapshot.docs
       .map((d) => ({ ...d.data(), storyId: d.id }))
-      .filter((story) => story.ownerId === viewerId || contactIds.has(story.ownerId))
+      .filter((story) => (story.ownerId === viewerId || contactIds.has(story.ownerId)) && canSeeStory(story, viewerId))
     const grouped = {}
     for (const story of stories) {
       if (!grouped[story.ownerId]) grouped[story.ownerId] = []

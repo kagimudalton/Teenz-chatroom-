@@ -9,7 +9,7 @@ pkg_dir = os.path.join(main, 'java/com/teenz/chatroom')
 backup = 'android/.notify-backup'
 mp = os.path.join(main, 'AndroidManifest.xml')
 gp = 'android/app/build.gradle'
-JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java', 'AlarmReceiver.java']
+JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java', 'AlarmReceiver.java', 'CallDeclineReceiver.java']
 
 def main_activity():
     c = glob.glob(os.path.join(main, 'java/**/MainActivity.java'), recursive=True)
@@ -73,6 +73,8 @@ if 'TeenzMessagingService' not in s:
         '    </service>\n    </application>', 1)
 if 'AlarmReceiver' not in s:
     s = s.replace('</application>', '    <receiver android:name=".AlarmReceiver" android:exported="false" />\n    </application>', 1)
+if 'CallDeclineReceiver' not in s:
+    s = s.replace('</application>', '    <receiver android:name=".CallDeclineReceiver" android:exported="false" />\n    </application>', 1)
 open(mp, 'w').write(s)
 # the app itself must be able to see Firebase Messaging (the push plugin keeps it private to itself)
 g = open(gp).read()

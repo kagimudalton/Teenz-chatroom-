@@ -28,6 +28,19 @@ public class NotifyKeysPlugin extends Plugin {
     @PluginMethod
     public void ping(PluginCall call) { call.resolve(); }
 
+    /** the call id of a call declined from the notification (then cleared), so the app can tell the caller */
+    @PluginMethod
+    public void takeDeclinedCall(PluginCall call) {
+        com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+        try {
+            android.content.SharedPreferences sp = getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE);
+            String id = sp.getString("declined_call", "");
+            if (id != null && !id.isEmpty()) sp.edit().remove("declined_call").apply();
+            r.put("callId", id == null ? "" : id);
+        } catch (Throwable t) { r.put("callId", ""); }
+        call.resolve(r);
+    }
+
     /** wake the phone at a set time (reminder or time capsule), even when the app is closed */
     @PluginMethod
     public void scheduleAlarm(PluginCall call) {
