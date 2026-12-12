@@ -98,7 +98,7 @@ const CallModal = ({ callHook, otherUser, onClose }) => {
       )}
 
       {error && <div className="call-error">{error}</div>}
-      {diag && error && <div className="call-diag">{diag}</div>}
+      {diag && <div className="call-diag">{diag}</div>}
 
       {captions?.on && captions.lines.length > 0 && (
         <div className="call-captions" aria-live="polite">

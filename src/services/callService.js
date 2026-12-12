@@ -57,7 +57,6 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
   const callRef = doc(collection(db, 'calls'))
   const callId = callRef.id
   const peerConnection = new RTCPeerConnection(await getIceConfig())
-  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {
@@ -84,6 +83,9 @@ export const initiateCall = async (callerId, receiverId, type = 'video', localSt
       peerConnection.addTrack(track, localStream)
     })
   }
+
+  // captions channel is created AFTER the audio/video tracks so it can never disturb how they are negotiated
+  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
 
   const offerDescription = await peerConnection.createOffer({
     offerToReceiveAudio: true,
@@ -143,7 +145,6 @@ export const answerCall = async (callId, localStream) => {
 
   const callData = callSnap.data()
   const peerConnection = new RTCPeerConnection(await getIceConfig())
-  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
 
   peerConnection.onicecandidate = async (event) => {
     if (event.candidate) {
@@ -168,6 +169,7 @@ export const answerCall = async (callId, localStream) => {
   }
 
   await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer))
+  try { peerConnection._captions = peerConnection.createDataChannel('captions', { negotiated: true, id: 7 }) } catch { /* captions just stay off */ }
   const answerDescription = await peerConnection.createAnswer()
   await peerConnection.setLocalDescription(answerDescription)
 

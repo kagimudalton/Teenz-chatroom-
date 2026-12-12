@@ -382,17 +382,22 @@ export const useCall = () => {
   // Small live read-out shown in the call screen, so we can see exactly where a call is stuck
   useEffect(() => {
     if (callState === 'idle') { setDiag(''); return }
-    const t = setInterval(() => {
+    const t = setInterval(async () => {
       const pc = peerConnectionRef.current
       const ls = localStreamRef.current
       const rs = remoteStreamRef.current
+      let sent = 0, recv = 0
+      try {
+        const st = await pc?.getStats()
+        st?.forEach((r) => { if (r.kind === 'audio') { if (r.type === 'outbound-rtp') sent += r.bytesSent || 0; if (r.type === 'inbound-rtp') recv += r.bytesReceived || 0 } })
+      } catch { /* ignore */ }
+      const mic = ls?.getAudioTracks()[0]
       setDiag([
         pc ? `ice:${pc.iceConnectionState}` : 'ice:-',
-        pc ? `net:${pc.connectionState}` : 'net:-',
-        `mic:${ls ? ls.getAudioTracks().length : 0}`,
-        `cam:${ls ? ls.getVideoTracks().length : 0}`,
+        `mic:${ls ? ls.getAudioTracks().length : 0}${mic ? (mic.enabled && !mic.muted ? '' : '(off)') : ''}`,
         `remote-audio:${rs ? rs.getAudioTracks().length : 0}`,
-        `remote-video:${rs ? rs.getVideoTracks().length : 0}`,
+        `sent:${Math.round(sent / 1024)}KB`,
+        `heard:${Math.round(recv / 1024)}KB`,
       ].join('  '))
     }, 1000)
     return () => clearInterval(t)
