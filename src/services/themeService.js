@@ -42,8 +42,15 @@ export const applyMode = (mode = getMode()) => {
 export const saveMode = (mode) => { try { localStorage.setItem(MODE_KEY, mode) } catch { /* ignore */ } applyMode(mode) }
 export const initMode = () => {
   applyMode()
+  applyAnim()
   try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (getMode() === 'system') applyMode('system') }) } catch { /* ignore */ }
 }
+
+// ---- Animations: full / calm / off ----
+const ANIM_KEY = 'teenz_anim'
+export const getAnim = () => { try { return localStorage.getItem(ANIM_KEY) || 'full' } catch { return 'full' } }
+export const applyAnim = (a = getAnim()) => { document.documentElement.dataset.anim = a }
+export const saveAnim = (a) => { try { localStorage.setItem(ANIM_KEY, a) } catch { /* ignore */ } applyAnim(a) }
 
 export const saveTheme = async (userId, theme) => {
   await updateDoc(doc(db, 'users', userId), { theme })

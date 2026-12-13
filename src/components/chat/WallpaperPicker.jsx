@@ -4,6 +4,7 @@ import { uploadToCloudinary } from '../../services/cloudinaryService.js'
 import { doc, updateDoc, deleteField } from 'firebase/firestore'
 import { db } from '../../services/firebase.js'
 import toast from 'react-hot-toast'
+import { PATTERN_WALLPAPERS } from '../../utils/wallpaperPatterns.js'
 
 export const PRESET_WALLPAPERS = [
   { id: 'default', name: 'Default', type: 'gradient', value: 'linear-gradient(135deg, #0F0C29, #302B63, #24243E)' },
@@ -16,6 +17,7 @@ export const PRESET_WALLPAPERS = [
   { id: 'navy', name: 'Navy', type: 'solid', value: '#0d1b2a' },
   { id: 'purple', name: 'Deep Purple', type: 'solid', value: '#1a0533' },
   { id: 'green', name: 'Dark Green', type: 'solid', value: '#0d2818' },
+  ...PATTERN_WALLPAPERS,
 ]
 
 const WallpaperPicker = ({ chatId, hasOwnWallpaper, currentWallpaper, onClose, onWallpaperChange }) => {

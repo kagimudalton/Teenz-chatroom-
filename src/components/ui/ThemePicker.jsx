@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PRESET_THEMES, saveTheme, getMode, saveMode } from '../../services/themeService.js'
+import { PRESET_THEMES, saveTheme, getMode, saveMode, getAnim, saveAnim } from '../../services/themeService.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import toast from 'react-hot-toast'
 
@@ -8,6 +8,7 @@ const ThemePicker = ({ onClose }) => {
   const [selected, setSelected] = useState(null)
   const [saving, setSaving] = useState(false)
   const [mode, setMode] = useState(getMode())
+  const [anim, setAnim] = useState(getAnim())
 
   const handleSelect = async (theme) => {
     setSelected(theme.id)
@@ -32,6 +33,12 @@ const ThemePicker = ({ onClose }) => {
         <div className="mode-switch" role="tablist" aria-label="Dark or light">
           {[['system', 'Auto'], ['dark', 'Dark'], ['light', 'Light']].map(([id, label]) => (
             <button key={id} type="button" className={mode === id ? 'active' : ''} onClick={() => { setMode(id); saveMode(id) }}>{label}</button>
+          ))}
+        </div>
+        <p style={{ padding: '10px 20px 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Animations</p>
+        <div className="mode-switch" role="tablist" aria-label="Animations">
+          {[['full', 'Full'], ['calm', 'Calm'], ['off', 'Off']].map(([id, label]) => (
+            <button key={id} type="button" className={anim === id ? 'active' : ''} onClick={() => { setAnim(id); saveAnim(id) }}>{label}</button>
           ))}
         </div>
         <p style={{ padding: '4px 20px 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>

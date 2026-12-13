@@ -339,3 +339,7 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .doc-row{padding:10px 12px;border-radius:14px;font-size:.88rem;line-height:1.35;background:rgba(var(--ink),.06);border-left:4px solid rgba(var(--ink),.3)}
 .doc-row.ok{border-left-color:#2fbf71}.doc-row.bad{border-left-color:#ff5a5f;background:rgba(255,90,95,.08)}.doc-row.warn{border-left-color:#f5a623}
 .doc-row div{opacity:.85;margin-top:3px}
+
+/* ---- Animation setting: Full / Calm / Off ---- */
+:root[data-anim="calm"] .orb-ring,:root[data-anim="calm"] .capsule-icon,:root[data-anim="calm"] .msg-bubble-wrap:last-child .msg-bubble{animation:none!important}
+:root[data-anim="off"] *,:root[data-anim="off"] *::before,:root[data-anim="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
