@@ -3,6 +3,7 @@ import { getSeen, allSeen } from '../../utils/seenStories.js'
 import { createPortal } from 'react-dom'
 import { useStories } from '../../hooks/useStories.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
+import StoryMediaComposer from './StoryMediaComposer.jsx'
 import { uploadStory } from '../../services/storiesService.js'
 import { checkImageNSFW } from '../../services/moderationService.js'
 import StoryViewer from './StoryViewer.jsx'
@@ -43,11 +44,18 @@ const StoriesBar = () => {
     setShowAddMenu(v => !v)
   }
 
-  const handleAddStory = async (e) => {
+  const [pendingStory, setPendingStory] = useState(null)
+
+  const handleAddStory = (e) => {
     const file = e.target.files[0]
+    e.target.value = ''
     if (!file) return
+    setPendingStory({ file, type: file.type.startsWith('image') ? 'image' : 'video' })
+  }
+
+  const postPending = async (caption, overlays) => {
+    const { file, type } = pendingStory
     setUploading(true)
-    const type = file.type.startsWith('image') ? 'image' : 'video'
     try {
       if (type === 'image') {
         const { flagged } = await checkImageNSFW(file)
@@ -56,13 +64,13 @@ const StoriesBar = () => {
           return
         }
       }
-      await uploadStory(user.uid, file, type)
+      await uploadStory(user.uid, file, type, caption, null, overlays)
       toast.success('Story posted! 🔥')
+      setPendingStory(null)
     } catch (err) {
       toast.error(err.message)
     } finally {
       setUploading(false)
-      e.target.value = ''
     }
   }
 
@@ -71,6 +79,7 @@ const StoriesBar = () => {
 
   return (
     <>
+      {pendingStory && <StoryMediaComposer file={pendingStory.file} type={pendingStory.type} busy={uploading} onCancel={() => setPendingStory(null)} onPost={postPending} />}
       <div className="stories-bar" onClick={() => setShowAddMenu(false)}>
         {/* My story */}
         <div className="story-item-wrap">

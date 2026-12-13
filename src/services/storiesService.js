@@ -28,10 +28,10 @@ export const postTextStory = async (ownerId, text, background, musicURL = null) 
   return { storyId: storyRef.id, expiresAt }
 }
 
-export const uploadStory = async (ownerId, file, type, caption = '', musicURL = null) => {
+export const uploadStory = async (ownerId, file, type, caption = '', musicURL = null, overlays = []) => {
   const mediaURL = await uploadStoryMedia(file, type)
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_DURATION_MS))
-  const storyRef = await addDoc(collection(db, 'stories'), { ...(await audienceFields(ownerId)), ownerId, mediaURL, type, caption, musicURL, createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
+  const storyRef = await addDoc(collection(db, 'stories'), { ...(await audienceFields(ownerId)), ownerId, mediaURL, type, caption, musicURL, overlays: (overlays || []).slice(0, 8).map((o) => ({ str: String(o.str).slice(0, 80), x: +o.x, y: +o.y, color: String(o.color), size: +o.size })), createdAt: serverTimestamp(), expiresAt, viewerCount: 0 })
   logEvent('story_uploaded', { type })
   tellContacts(storyRef.id)
   return { storyId: storyRef.id, mediaURL, expiresAt }

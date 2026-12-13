@@ -3,6 +3,7 @@ import { markSeen } from '../../utils/seenStories.js'
 import { recordStoryView, getStoryViewers } from '../../services/storiesService.js'
 import { getOrCreateConversation, sendTextMessage } from '../../services/chatService.js'
 import { formatStoryExpiry } from '../../utils/helpers.js'
+import StoryOverlays from './StoryOverlays.jsx'
 import { STORY_BACKGROUNDS } from './TextStoryComposer.jsx'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
@@ -121,17 +122,22 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
         </div>
       </div>
       <div className="story-content">
-        {currentStory.type === 'image' && <img src={currentStory.mediaURL} alt="Story" className="story-media" draggable={false} />}
-        {currentStory.type === 'video' && (
-          <video
-            ref={videoRef}
-            src={currentStory.mediaURL}
-            className="story-media"
-            autoPlay
-            playsInline
-            onEnded={goNext}
-            onTimeUpdate={handleVideoTimeUpdate}
-          />
+        {(currentStory.type === 'image' || currentStory.type === 'video') && (
+          <div className="story-frame">
+          {currentStory.type === 'image' && <img src={currentStory.mediaURL} alt="Story" className="story-media" draggable={false} />}
+          {currentStory.type === 'video' && (
+            <video
+              ref={videoRef}
+              src={currentStory.mediaURL}
+              className="story-media"
+              autoPlay
+              playsInline
+              onEnded={goNext}
+              onTimeUpdate={handleVideoTimeUpdate}
+            />
+          )}
+            {currentStory.overlays?.length > 0 && <StoryOverlays items={currentStory.overlays} />}
+          </div>
         )}
         {currentStory.type === 'text' && (
           <div
