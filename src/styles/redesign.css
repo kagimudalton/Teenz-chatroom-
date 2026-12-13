@@ -343,3 +343,22 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 /* ---- Animation setting: Full / Calm / Off ---- */
 :root[data-anim="calm"] .orb-ring,:root[data-anim="calm"] .capsule-icon,:root[data-anim="calm"] .msg-bubble-wrap:last-child .msg-bubble{animation:none!important}
 :root[data-anim="off"] *,:root[data-anim="off"] *::before,:root[data-anim="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+/* ---- Clean chat buttons (header + composer): real SVG icons, one size, no overlap ---- */
+.msg-header{display:flex;align-items:center;gap:6px;padding-left:6px;padding-right:6px}
+.msg-header-user{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px}
+.msg-header-user>div:last-child{min-width:0}
+.msg-header-actions{display:flex;align-items:center;gap:0;flex:0 0 auto}
+.hb,.ib{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:40px;height:40px;border-radius:50%;color:var(--text-secondary);cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.hb:active,.ib:active{background:rgba(var(--ink),.1)}
+@media (hover:hover){.hb:hover,.ib:hover{background:rgba(var(--ink),.07)}}
+.hb:focus-visible,.ib:focus-visible{outline:2px solid var(--accent-purple);outline-offset:-2px}
+.msg-input-bar{display:flex;align-items:flex-end;gap:2px}
+.msg-input-bar .media-menu-wrap{flex:0 0 auto;position:relative;display:flex}
+.msg-input-bar .ib{margin-bottom:1px}
+.msg-input-bar .msg-input{flex:1 1 auto;min-width:0;margin:0 4px}
+.ib.send{background:var(--surface);color:var(--text-muted);margin-left:2px}
+.ib.send.active{background:var(--accent-purple);color:var(--accent-on)}
+.ib.send:disabled{opacity:.7;cursor:default}
+.msg-header .hb::before,.msg-header .hb::after,.msg-input-bar .ib::before,.msg-input-bar .ib::after{content:none!important;display:none!important}

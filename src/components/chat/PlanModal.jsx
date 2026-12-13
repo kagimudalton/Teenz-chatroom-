@@ -5,9 +5,9 @@ import toast from 'react-hot-toast'
 const niceTime = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** Make a "Plan it" card: a question and up to 6 options (words, or a date and time). */
-const PlanModal = ({ onClose, onSend }) => {
-  const [q, setQ] = useState('')
-  const [opts, setOpts] = useState([{ t: '', at: null }, { t: '', at: null }])
+const PlanModal = ({ onClose, onSend, initial }) => {
+  const [q, setQ] = useState(initial ? `Re: ${initial.q}`.slice(0, 120) : '')
+  const [opts, setOpts] = useState(initial ? [{ t: '', at: null }, { t: '', at: null }] : [{ t: '', at: null }, { t: '', at: null }])
   const [busy, setBusy] = useState(false)
   const set = (i, patch) => setOpts((o) => o.map((x, j) => (j === i ? { ...x, ...patch } : x)))
 
@@ -22,7 +22,7 @@ const PlanModal = ({ onClose, onSend }) => {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header"><h2>📅 Plan it</h2><button className="modal-close" onClick={onClose}>✕</button></div>
+        <div className="modal-header"><h2>{initial ? '💡 Your suggestion' : '📅 Plan it'}</h2><button className="modal-close" onClick={onClose}>✕</button></div>
         <div className="profile-content" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="What are we planning? (Movie night?)" maxLength={120} />
           {opts.map((o, i) => (

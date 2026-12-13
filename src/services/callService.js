@@ -220,6 +220,8 @@ export const subscribeToIncomingCalls = (userId, callback) => {
   })
 }
 
+export const turnConfigured = () => !!((import.meta.env.VITE_TURN_HOST || '').trim() || import.meta.env.VITE_TURN_API_URL)
+
 export const getLocalStream = async (videoEnabled = true, audioEnabled = true) => {
   try {
     const constraints = {
@@ -236,7 +238,16 @@ export const getLocalStream = async (videoEnabled = true, audioEnabled = true) =
         facingMode: 'user',
       } : false,
     }
-    const stream = await navigator.mediaDevices.getUserMedia(constraints)
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints)
+    } catch (e) {
+      // Camera busy / would not start ("Timeout starting video source"): keep the call alive with sound only
+      if (videoEnabled && audioEnabled && (e.name === 'NotReadableError' || e.name === 'AbortError' || /video source|Could not start/i.test(e.message || ''))) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: constraints.audio, video: false })
+        stream._noCamera = true
+      } else throw e
+    }
     
     // Ensure audio tracks are enabled
     stream.getAudioTracks().forEach(track => {

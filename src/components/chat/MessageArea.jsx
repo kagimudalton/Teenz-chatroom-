@@ -1,3 +1,4 @@
+import Ico from '../ui/Ico.jsx'
 import QuickReplies from "./QuickReplies.jsx"
 import MediaPreview from "./MediaPreview.jsx"
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -67,6 +68,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
   const [showSchedule, setShowSchedule] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
+  const [counterPlan, setCounterPlan] = useState(null)
   const [nowTick, setNowTick] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNowTick(Date.now()), 15000); return () => clearInterval(t) }, [])
   const viewOnceNextRef = useRef(false)
@@ -416,7 +418,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   return (
     <div className="message-area" onClick={() => { setShowMediaMenu(false); setShowMenu(false); setShowEmoji(false); setShowStickers(false); setShowDisappearingMenu(false); setContextMenu(null) }}>
-      {showPlan && <PlanModal onClose={() => setShowPlan(false)} onSend={(t) => sendTextMessage(conversationId, user.uid, otherUser.uid, t, null, disappearingDuration)} />}
+      {(showPlan || counterPlan) && <PlanModal initial={counterPlan} onClose={() => { setShowPlan(false); setCounterPlan(null) }} onSend={(t) => sendTextMessage(conversationId, user.uid, otherUser.uid, t, null, disappearingDuration)} />}
       {showSchedule && (
         <ScheduleModal conversationId={conversationId} receiverId={otherUser.uid} initialText={text} onClose={() => setShowSchedule(false)} onScheduled={() => setText('')} />
       )}
@@ -496,11 +498,11 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           </div>
         </div>
         <div className="msg-header-actions">
-          <button className="call-btn audio" onClick={() => onStartCall('audio')} title="Voice call" />
-          <button className="call-btn video" onClick={() => onStartCall('video')} title="Video call" />
-          <button className="call-btn" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" />
+          {!otherUser?.official && <button type="button" className="hb" onClick={() => onStartCall('audio')} title="Voice call" aria-label="Voice call"><Ico name="phone" /></button>}
+          {!otherUser?.official && <button type="button" className="hb" onClick={() => onStartCall('video')} title="Video call" aria-label="Video call"><Ico name="video" /></button>}
+          <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" aria-label="More"><Ico name="more" /></button>
           {onExitChat && (
-            <button className="exit-chat-btn" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat">✕</button>
+            <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
           )}
         </div>
         {showMenu && (
@@ -621,7 +623,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                         <div className="capsule-tag">🎁 Time capsule · opens {new Date(msg.unlockAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
                       )}
                       {msg.type === 'text' && isPlan(msg.text) && (
-                        <PlanCard msg={msg} text={msg.text} collectionPath={`conversations/${conversationId}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} />
+                        <PlanCard msg={msg} text={msg.text} collectionPath={`conversations/${conversationId}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} onCounter={setCounterPlan} />
                       )}
                       {msg.type === 'text' && !isPlan(msg.text) && !(msg.unlockAt && msg.unlockAt > nowTick && msg.senderId !== user.uid) && (
                         <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}>
@@ -750,16 +752,18 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
       <QuickReplies open={showQuick} onClose={() => setShowQuick(false)} onPick={(t) => { setText(prev => (prev ? prev + ' ' : '') + t); setTimeout(() => textareaRef.current?.focus(), 10) }} />
 
-      {peerOld && (
+      {peerOld && !otherUser?.official && (
         <div className="old-app-banner">
           <span>{plainFallbackAllowed() ? `⚠ ${nameOf(otherUser)} has not updated Teenz yet, so messages to them are NOT encrypted.` : `🔒 ${nameOf(otherUser)} has not updated Teenz yet and cannot receive messages until they do.`}</span>
           <button type="button" onClick={shareUpdate}>Send update link</button>
         </div>
       )}
 
-      <RequestBar conv={conv} myUid={user.uid} otherName={nameOf(otherUser)} otherUid={otherUser.uid} onGone={onExitChat} refreshProfile={refreshProfile} />
+      {!otherUser?.official && <RequestBar conv={conv} myUid={user.uid} otherName={nameOf(otherUser)} otherUid={otherUser.uid} onGone={onExitChat} refreshProfile={refreshProfile} />}
 
-      {isBlocked ? (
+      {otherUser?.official ? (
+        <div className="blocked-banner"><p>📣 Official messages from {nameOf(otherUser)}. You can't reply here.</p></div>
+      ) : isBlocked ? (
         <div className="blocked-banner">
           <p>🚫 You've blocked {nameOf(otherUser)}. Unblock them to send messages.</p>
           <button onClick={handleToggleBlock}>Unblock</button>
@@ -767,7 +771,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       ) : (
       <form className="msg-input-bar" onSubmit={handleSendText}>
         <div className="media-menu-wrap">
-          <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
+          <button type="button" className="ib" aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
           {showMediaMenu && (
             <div className="media-menu" onClick={e => e.stopPropagation()}>
               <button type="button" onClick={() => { viewOnceNextRef.current = false; imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
@@ -784,15 +788,15 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
         <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'image', viewOnce: viewOnceNextRef.current }) }} />
         <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'video', viewOnce: viewOnceNextRef.current }) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowMediaMenu(false); setShowStickers(false) }}>😊</button>
+          <button type="button" className="ib" aria-label="Emoji" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowMediaMenu(false); setShowStickers(false) }}><Ico name="smile" /></button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}>🎨</button>
+          <button type="button" className="ib" aria-label="Stickers" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}><Ico name="sticker" /></button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
         </div>
         <textarea ref={textareaRef} className="msg-input" value={text} onChange={handleTyping} onKeyDown={handleKeyDown} onSelect={handleTextSelect} placeholder={`Message ${nameOf(otherUser)}…`} rows={1} maxLength={2000} spellCheck="true" lang="en" />
-        <button type="submit" className={`send-btn ${text.trim() ? 'active' : ''}`} disabled={!text.trim() || sending} />
+        <button type="submit" className={`ib send ${text.trim() ? 'active' : ''}`} aria-label="Send" disabled={!text.trim() || sending}><Ico name="send" size={20} /></button>
       </form>
       )}
     </div>

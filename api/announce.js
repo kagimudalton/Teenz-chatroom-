@@ -39,6 +39,10 @@ const ensureInit = () => {
 }
 const FV = new Proxy({}, { get: (_, k) => { const F = admin.firestore.FieldValue; const v = F[k]; return typeof v === 'function' ? v.bind(F) : v } })
 
+// Announcements come from an official sender, never from the admin's own account
+const SYSTEM_UID = 'teenz_team'
+const SYSTEM_NAME = 'Teenz Team'
+
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
@@ -59,17 +63,18 @@ export default async function handler(req, res) {
 
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
     const usersSnap = await db.collection('users').select('fcmTokens', 'username').get()
-    const targets = usersSnap.docs.filter((d) => d.id !== adminUid)
+    const targets = usersSnap.docs.filter((d) => d.id !== adminUid && d.id !== SYSTEM_UID)
     if (b.check) return res.json({ admin: true, users: targets.length })
 
     const text = String(b.text || '').trim().slice(0, 1000)
     if (!text) return res.status(400).json({ error: 'Message is empty' })
-    const adminName = (await db.doc(`users/${adminUid}`).get()).data()?.username || 'Teenz Team'
+    const adminName = SYSTEM_NAME
+    await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Teenz team', official: true, photoURL: null, createdAt: FV.serverTimestamp() }, { merge: true })
 
     let delivered = 0
     for (let i = 0; i < targets.length; i += 200) {
       const chunk = targets.slice(i, i + 200)
-      const convRefs = chunk.map((d) => db.doc(`conversations/${[adminUid, d.id].sort().join('_')}`))
+      const convRefs = chunk.map((d) => db.doc(`conversations/${[SYSTEM_UID, d.id].sort().join('_')}`))
       const convSnaps = await db.getAll(...convRefs)
       const batch = db.batch()
       chunk.forEach((d, k) => {
@@ -77,16 +82,16 @@ export default async function handler(req, res) {
         const conversationId = convRef.id
         const msgRef = convRef.collection('messages').doc()
         batch.set(msgRef, {
-          messageId: msgRef.id, conversationId, senderId: adminUid, receiverId: d.id, type: 'text', text, mediaURL: null,
+          messageId: msgRef.id, conversationId, senderId: SYSTEM_UID, receiverId: d.id, type: 'text', text, mediaURL: null,
           stickerId: null, callType: null, callStatus: null, replyTo: null, viewOnce: false, viewOnceOpened: false,
           status: 'sent', createdAt: FV.serverTimestamp(), expiresAt: null, deletedFor: [], announcement: true,
         })
         const base = {
-          lastMessage: { text, type: 'text', senderId: adminUid }, lastMessageAt: FV.serverTimestamp(),
+          lastMessage: { text, type: 'text', senderId: SYSTEM_UID }, lastMessageAt: FV.serverTimestamp(),
           unreadCount: { [d.id]: FV.increment(1) },
         }
         if (convSnaps[k].exists) batch.set(convRef, base, { merge: true })
-        else batch.set(convRef, { ...base, conversationId, participants: [adminUid, d.id], createdAt: FV.serverTimestamp(), unreadCount: { [adminUid]: 0, [d.id]: 1 } })
+        else batch.set(convRef, { ...base, conversationId, participants: [SYSTEM_UID, d.id], createdAt: FV.serverTimestamp(), unreadCount: { [SYSTEM_UID]: 0, [d.id]: 1 } })
         delivered++
       })
       await batch.commit()

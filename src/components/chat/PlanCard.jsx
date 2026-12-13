@@ -4,7 +4,7 @@ import { decodePlan, icsFor } from '../../utils/plan.js'
 import toast from 'react-hot-toast'
 
 /** A "Plan it" card: tap the options that work for you, the favourite rises to the top, the maker locks one in. */
-const PlanCard = ({ msg, text, collectionPath, myUid, isMine }) => {
+const PlanCard = ({ msg, text, collectionPath, myUid, isMine, onCounter }) => {
   const plan = decodePlan(text)
   if (!plan) return <p className="msg-text">{text}</p>
   const id = msg.messageId || msg.id
@@ -38,11 +38,14 @@ const PlanCard = ({ msg, text, collectionPath, myUid, isMine }) => {
           </button>
         )
       })}
-      {locked === null && isMine && best > 0 && (
-        <button type="button" className="plan-lock" onClick={() => lock(counts.indexOf(best))}>🔒 Lock in the favourite</button>
+      {locked === null && best > 0 && (
+        <button type="button" className="plan-lock" onClick={() => lock(counts.indexOf(best))}>🔒 Lock in the favourite (anyone can)</button>
       )}
       {locked !== null && plan.o[locked]?.at && (
         <button type="button" className="plan-lock" onClick={() => addCalendar(plan.o[locked])}>📆 Add to my calendar</button>
+      )}
+      {locked === null && !isMine && onCounter && (
+        <button type="button" className="plan-lock" onClick={() => onCounter(plan)}>💡 Suggest my own times / options</button>
       )}
       {locked === null && <div className="plan-hint">Tap every option that works for you</div>}
     </div>

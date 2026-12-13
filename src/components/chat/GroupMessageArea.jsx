@@ -1,3 +1,4 @@
+import Ico from '../ui/Ico.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { subscribeToGroupMessages, sendGroupMessage, sendGroupMediaMessage, sendGroupStickerMessage, markGroupAsRead, setGroupDisappearingDuration, setGroupTypingStatus, subscribeToGroupTyping, leaveGroup } from '../../services/groupService.js'
@@ -38,6 +39,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [showMenu, setShowMenu] = useState(false)
   const [showMediaMenu, setShowMediaMenu] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
+  const [counterPlan, setCounterPlan] = useState(null)
   const [showStickers, setShowStickers] = useState(false)
   const [showDisappearingMenu, setShowDisappearingMenu] = useState(false)
   const [showGroupInfo, setShowGroupInfo] = useState(false)
@@ -233,9 +235,9 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           </div>
         </div>
         <div className="msg-header-actions">
-          <button className="call-btn" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" />
+          <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" aria-label="More"><Ico name="more" /></button>
           {onExitChat && (
-            <button className="exit-chat-btn" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat">✕</button>
+            <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
           )}
         </div>
         {showMenu && (
@@ -281,7 +283,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
                   <div key={msg.id} className={`msg-bubble-wrap ${isMine ? 'mine' : 'theirs'}`}>
                     <div className={`msg-bubble ${isMine ? 'mine' : 'theirs'} ${msg.type}`}>
                       {!isMine && <div className="group-msg-sender">{msg.senderName}</div>}
-                      {msg.type === 'text' && isPlan(msg.text) && <PlanCard msg={msg} text={msg.text} collectionPath={`groups/${group.id}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} />}
+                      {msg.type === 'text' && isPlan(msg.text) && <PlanCard msg={msg} text={msg.text} collectionPath={`groups/${group.id}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} onCounter={setCounterPlan} />}
                       {msg.type === 'text' && !isPlan(msg.text) && <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}><FormattedText text={msg.text} /></p>}
                       {msg.type === 'image' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>}
                       {msg.type === 'image' && !(msg.media && !msg.mediaURL) && <img src={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
@@ -331,10 +333,10 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           onSend={(f) => { const t = pendingMedia.type; setPendingMedia(null); handleMedia(f, t) }}
         />
       )}
-      {showPlan && <PlanModal onClose={() => setShowPlan(false)} onSend={async (t) => warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', t, 'text', null, null, group.disappearingDuration))} />}
+      {(showPlan || counterPlan) && <PlanModal initial={counterPlan} onClose={() => { setShowPlan(false); setCounterPlan(null) }} onSend={async (t) => warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', t, 'text', null, null, group.disappearingDuration))} />}
       <form className="msg-input-bar" onSubmit={handleSend}>
         <div className="media-menu-wrap">
-          <button type="button" className="media-menu-btn" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }} />
+          <button type="button" className="ib" aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
           {showMediaMenu && (
             <div className="media-menu" onClick={e => e.stopPropagation()}>
               <button type="button" onClick={() => { imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
@@ -348,11 +350,11 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
         <input type="file" ref={imageInputRef} accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'image' }) }} />
         <input type="file" ref={videoInputRef} accept="video/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) setPendingMedia({ file: f, type: 'video' }) }} />
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowStickers(false) }}>😊</button>
+          <button type="button" className="ib" aria-label="Emoji" onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); setShowStickers(false) }}><Ico name="smile" /></button>
           {showEmoji && <EmojiPicker onSelect={handleEmojiSelect} onClose={() => setShowEmoji(false)} />}
         </div>
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button type="button" className="emoji-trigger-btn" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowEmoji(false) }}>🎨</button>
+          <button type="button" className="ib" aria-label="Stickers" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowEmoji(false) }}><Ico name="sticker" /></button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
         </div>
         <textarea
@@ -368,7 +370,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           spellCheck="true"
           lang="en"
         />
-        <button type="submit" className={`send-btn ${text.trim() ? 'active' : ''}`} disabled={!text.trim() || sending} />
+        <button type="submit" className={`ib send ${text.trim() ? 'active' : ''}`} aria-label="Send" disabled={!text.trim() || sending}><Ico name="send" size={20} /></button>
       </form>
     </div>
   )
