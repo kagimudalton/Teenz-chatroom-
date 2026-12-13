@@ -65,6 +65,7 @@ const LoginPage = () => {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
+          <img src="/logo.png" alt="" width="84" height="84" style={{ display: 'block', margin: '0 auto 8px', filter: 'drop-shadow(0 8px 22px rgba(110,70,255,.45))' }} />
           <div className="auth-logo">Amiko</div>
           <p className="auth-subtitle">Welcome back 👋</p>
         </div>

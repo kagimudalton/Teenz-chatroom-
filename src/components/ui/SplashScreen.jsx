@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import Mascot from './Mascot.jsx'
 
 const SplashScreen = () => {
   const [animate, setAnimate] = useState(false)
@@ -13,7 +12,7 @@ const SplashScreen = () => {
       <div className="splash-bg" />
       <div className="splash-overlay" />
       <div className="splash-content">
-        <div style={{ marginBottom: 10 }}><Mascot mood="happy" size="5.5rem" /></div>
+        <div style={{ marginBottom: 14 }}><img src="/logo.png" alt="Amiko" width="112" height="112" style={{ display: 'block', margin: '0 auto', filter: 'drop-shadow(0 10px 28px rgba(110,70,255,.55))' }} /></div>
         <div className="splash-logo">
           <span className="splash-word-teenz">Amiko</span>
         </div>
