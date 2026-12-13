@@ -124,7 +124,7 @@ export const PEER_NO_E2EE = 'PEER_NO_E2EE'
 
 // Roll-out window: until this date, a message to someone who has not updated yet is sent WITHOUT encryption and is clearly marked.
 // After it, such messages are blocked again (the strict rule). Change this one date to end the window sooner or later.
-export const PLAIN_FALLBACK_UNTIL = Date.UTC(2026, 11, 20)
+export const PLAIN_FALLBACK_UNTIL = Date.UTC(2027, 0, 31)
 export const plainFallbackAllowed = () => Date.now() < PLAIN_FALLBACK_UNTIL
 // What an old version of the app shows in place of a private message it cannot open (new versions ignore it)
 export const ENC_STUB = '🔒 Private message. Update the Teenz app to read it.'

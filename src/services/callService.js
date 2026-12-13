@@ -14,12 +14,16 @@ const STUN_SERVERS = [
 // credentials URL from your TURN provider (e.g. Metered: https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=KEY).
 let cachedIce = null
 let cachedAt = 0
+let turnState = (import.meta.env.VITE_TURN_API_URL || import.meta.env.VITE_TURN_HOST) ? 'untested' : 'not-set'
+/** Short text for the call screen: not-set / static / ok / failed-… */
+export const turnStatus = () => turnState
 export const getIceConfig = async () => {
   // Option 1: fixed username/password. VITE_TURN_HOST = e.g. something.relay.metered.ca (host only, no turn: prefix)
   const host = (import.meta.env.VITE_TURN_HOST || '').trim().replace(/^turns?:/, '').replace(/:\d+.*$/, '')
   const user = import.meta.env.VITE_TURN_USERNAME
   const pass = import.meta.env.VITE_TURN_CREDENTIAL
   if (host && user && pass) {
+    turnState = 'static'
     return {
       iceServers: [
         ...STUN_SERVERS,
@@ -34,22 +38,26 @@ export const getIceConfig = async () => {
   // Option 2: a credentials URL from the provider
   const url = import.meta.env.VITE_TURN_API_URL
   if (url) {
-    if (cachedIce && Date.now() - cachedAt < 10 * 60 * 1000) return { iceServers: cachedIce, iceCandidatePoolSize: 4 }
+    if (cachedIce && Date.now() - cachedAt < 10 * 60 * 1000) { turnState = 'ok'; return { iceServers: cachedIce, iceCandidatePoolSize: 4 } }
     try {
       const ctl = new AbortController()
       const t = setTimeout(() => ctl.abort(), 4000)
       const res = await fetch(url, { signal: ctl.signal })
       clearTimeout(t)
+      if (!res.ok) turnState = `failed-http${res.status}`
       const list = await res.json()
       if (Array.isArray(list) && list.length) {
+        turnState = 'ok'
         cachedIce = [...STUN_SERVERS, ...list]
         cachedAt = Date.now()
         return { iceServers: cachedIce, iceCandidatePoolSize: 4 }
       }
     } catch (err) {
+      turnState = 'failed-' + (err?.name === 'AbortError' ? 'timeout' : 'network')
       console.warn('TURN credentials unavailable, using STUN only:', err)
     }
   }
+  if (turnState === 'untested') turnState = 'failed-empty'
   return { iceServers: STUN_SERVERS, iceCandidatePoolSize: 4 }
 }
 

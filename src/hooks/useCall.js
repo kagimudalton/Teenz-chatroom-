@@ -1,6 +1,6 @@
 import { notifyPush } from '../services/pushService.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { initiateCall, answerCall, rejectCall, endCall, getLocalStream, turnConfigured, subscribeToIncomingCalls, markCallRinging } from '../services/callService.js'
+import { initiateCall, answerCall, rejectCall, endCall, getLocalStream, turnStatus, subscribeToIncomingCalls, markCallRinging } from '../services/callService.js'
 import { startRingback, stopRingback } from '../services/ringtoneService.js'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../services/firebase.js'
@@ -386,11 +386,11 @@ export const useCall = () => {
       const pc = peerConnectionRef.current
       const ls = localStreamRef.current
       const rs = remoteStreamRef.current
-      let sent = 0, recv = 0, via = '-'
+      let sent = 0, recv = 0, via = '-', relayCands = 0
       try {
         const st = await pc?.getStats()
         const byId = {}
-        st?.forEach((r) => { byId[r.id] = r })
+        st?.forEach((r) => { byId[r.id] = r; if (r.type === 'local-candidate' && r.candidateType === 'relay') relayCands++ })
         st?.forEach((r) => { if (r.type === 'candidate-pair' && (r.selected || r.nominated) && r.state === 'succeeded') via = byId[r.localCandidateId]?.candidateType || via })
         st?.forEach((r) => { if (r.kind === 'audio') { if (r.type === 'outbound-rtp') sent += r.bytesSent || 0; if (r.type === 'inbound-rtp') recv += r.bytesReceived || 0 } })
       } catch { /* ignore */ }
@@ -402,7 +402,8 @@ export const useCall = () => {
         `sent:${Math.round(sent / 1024)}KB`,
         `heard:${Math.round(recv / 1024)}KB`,
         `via:${via}`,
-        `relay:${turnConfigured() ? 'on' : 'OFF'}`,
+        `turn:${turnStatus()}`,
+        `relayCand:${relayCands}`,
       ].join('  '))
     }, 1000)
     return () => clearInterval(t)
