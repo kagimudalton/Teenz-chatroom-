@@ -25,7 +25,7 @@ const E2EESettings = () => {
   return (
     <div className="security-settings" style={{ margin: '12px 0' }}>
       <h3>🔒 Private chats</h3>
-      <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>Your text messages are locked on your phone and can only be opened by you and the person you write to. Not even Teenz can read them.</p>
+      <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>Your text messages are locked on your phone and can only be opened by you and the person you write to. Not even Amiko can read them.</p>
       <p style={{ fontSize: '.85rem', marginTop: 6 }}>{saved ? `✅ Backup saved${saved instanceof Date ? ' on ' + saved.toLocaleDateString() : ''}` : '⚠️ No backup yet. If you lose this phone, your older private messages cannot be recovered.'}</p>
       {!open ? (
         <button type="button" className="auth-submit-btn" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>{saved ? 'Update backup' : 'Back up my chats'}</button>

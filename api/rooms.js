@@ -37,7 +37,7 @@ const ensureInit = () => {
 }
 
 const ROOMS = [
-  ['lounge', 'Teenz Lounge', '🏠', 'The main hangout. Say hi!'],
+  ['lounge', 'Amiko Lounge', '🏠', 'The main hangout. Say hi!'],
   ['music', 'Music', '🎵', 'Songs, artists, playlists'],
   ['gaming', 'Gaming', '🎮', 'Games, squads, clips'],
   ['school', 'School & Study', '📚', 'Homework help, exams, school life'],

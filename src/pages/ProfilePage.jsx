@@ -193,7 +193,7 @@ const ProfilePage = ({ onClose }) => {
             </label>
             <div className="set-row-btns">
               <button type="button" className="set-chip-btn" onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas</button>
-              <button type="button" className="set-chip-btn" onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Teenz!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Voice greeting</button>
+              <button type="button" className="set-chip-btn" onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Amiko!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Voice greeting</button>
             </div>
           </Section>
 

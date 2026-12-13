@@ -1,9 +1,9 @@
 {
   "name": "teenz-chat-desktop",
-  "productName": "Teenz Chat",
+  "productName": "Amiko",
   "version": "1.0.0",
-  "description": "Teenz Chat for Windows",
-  "author": "Teenz",
+  "description": "Amiko for Windows",
+  "author": "Amiko",
   "main": "main.cjs",
   "private": true,
   "dependencies": {
@@ -15,11 +15,11 @@
   },
   "build": {
     "appId": "com.teenz.chatroom.desktop",
-    "productName": "Teenz Chat",
+    "productName": "Amiko",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.cjs", "preload.cjs", "app/**/*"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Teenz Chat" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Amiko" },
     "publish": [{ "provider": "github", "owner": "kagimudalton", "repo": "Teenz-chatroom-", "releaseType": "release" }]
   }
 }

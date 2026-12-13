@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     const senderSnap = await db.doc(`users/${senderUid}`).get()
     const sender = senderSnap.data() || {}
     let targets = []
-    let title = sender.username || 'Teenz Chat'
+    let title = sender.username || 'Amiko'
     let body = ''
     let channel = 'messages'
     const data = { type: b.type || 'message' }
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       const tokens = ((await db.doc(`users/${senderUid}`).get()).data() || {}).fcmTokens || []
       if (!tokens.length) return res.json({ sent: 0, problem: 'This account has no phone registered yet (no fcmTokens). Tap "Turn on notifications" in the phone app first.' })
       const r = await admin.messaging().sendEachForMulticast({
-        tokens, notification: { title: 'Teenz Chat', body: 'Test notification ✅ it works' }, data: { type: 'test' },
+        tokens, notification: { title: 'Amiko', body: 'Test notification ✅ it works' }, data: { type: 'test' },
         android: { priority: 'high', notification: { channelId: 'messages', sound: 'default' } },
       })
       // old phones (reinstalled app, replaced phone) are dead addresses: remove them so they stop causing errors

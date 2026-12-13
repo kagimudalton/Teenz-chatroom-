@@ -1,5 +1,5 @@
 // "Remind me about this message": kept on this phone (private, works offline).
-// It pops up while Teenz Chat is open, or the next time you open it.
+// It pops up while Amiko is open, or the next time you open it.
 const key = (uid) => `teenz_reminders_${uid}`
 const read = (uid) => { try { return JSON.parse(localStorage.getItem(key(uid)) || '[]') } catch { return [] } }
 const write = (uid, list) => { try { localStorage.setItem(key(uid), JSON.stringify(list.slice(-100))) } catch { /* ignore */ } }

@@ -15,7 +15,7 @@ const WelcomeCard = ({ onRooms, onFind }) => {
   return (
     <div style={{ padding: 16 }}>
       <div style={{ textAlign: 'center' }}><Mascot mood="happy" size="5rem" /></div>
-      <h3>Welcome to Teenz 👋</h3>
+      <h3>Welcome to Amiko 👋</h3>
       <p style={{ color: 'var(--text-secondary)', fontSize: '.88rem', margin: '6px 0 4px' }}>Three quick ways to find people:</p>
       <button style={btn} onClick={onRooms}>🏠 <b>Join a room</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Meet people who like the same things</small></button>
       <button style={btn} onClick={invite}>🔗 <b>Invite your friends</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Share your link, they land straight in your chat</small></button>

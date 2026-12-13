@@ -50,7 +50,7 @@ const DiscoverPeople = ({ onStartChat }) => {
     try { await blockUser(user.uid, p.uid); await refreshProfile(); setPeople((l) => l.filter((x) => x.uid !== p.uid)); toast.success('Blocked') } catch { toast.error('Could not block') }
   }
   const report = async (p) => {
-    if (!window.confirm(`Report @${p.username} to the Teenz team?`)) return
+    if (!window.confirm(`Report @${p.username} to the Amiko team?`)) return
     try { await reportUser(user.uid, p.uid, 'Reported from Discover'); toast.success('Reported, thank you') } catch { toast.error('Could not send the report') }
   }
 

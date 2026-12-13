@@ -1,6 +1,6 @@
 {
-  "name": "Teenz Chatroom",
-  "short_name": "TeenzChat",
+  "name": "Amiko",
+  "short_name": "Amiko",
   "description": "Chat. Connect. Vibe. The modern chat platform for teens.",
   "start_url": "/",
   "display": "standalone",

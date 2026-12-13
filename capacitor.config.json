@@ -1,6 +1,6 @@
 {
   "appId": "com.teenz.chatroom",
-  "appName": "Teenz Chat",
+  "appName": "Amiko",
   "webDir": "dist",
   "backgroundColor": "#000010",
   "android": {

@@ -385,7 +385,7 @@ const ChatPage = () => {
             </div>
           ) : (
             <>
-              <div className="app-title">{mainTab === 'updates' ? 'Updates' : <>Teenz<span>Chat</span></>}</div>
+              <div className="app-title">{mainTab === 'updates' ? 'Updates' : <>Amiko</>}</div>
               <div className="app-actions">
                 {mainTab === 'chats' && <button type="button" className="app-icon-btn" aria-label="Search" onClick={() => setSearchOpen(true)}><IconSearch /></button>}
                 <button type="button" className="app-icon-btn" aria-label="Menu" onClick={() => setMenuOpen((v) => !v)}><IconMore /></button>

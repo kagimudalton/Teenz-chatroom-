@@ -48,7 +48,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [videoUrls, setVideoUrls] = useState({})
   const [videoBusy, setVideoBusy] = useState({})
   const isPrivate = group.isPublic !== true
-  const warnMissing = (res) => { const n = res?._missing?.length || 0; if (n) toast(`${n} member${n > 1 ? 's' : ''} have not updated Teenz yet and cannot read this until they do.`, { icon: '🔒', id: 'grp-missing' }) }
+  const warnMissing = (res) => { const n = res?._missing?.length || 0; if (n) toast(`${n} member${n > 1 ? 's' : ''} have not updated Amiko yet and cannot read this until they do.`, { icon: '🔒', id: 'grp-missing' }) }
   const handleLoadVideo = async (msg) => {
     setVideoBusy((b) => ({ ...b, [msg.id]: true }))
     try { const url = await loadMedia(msg); setVideoUrls((v) => ({ ...v, [msg.id]: url })) }
@@ -270,7 +270,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
       {/* Messages */}
       <div ref={messagesContainerRef} className="messages-container">
         <div className="e2ee-note" style={{ textAlign: 'center', fontSize: '.78rem', opacity: .75, padding: '8px 14px', margin: '6px auto 2px', maxWidth: 420 }}>
-          {isPrivate ? '🔒 Messages in this group are end-to-end encrypted. Only members can read them, not even Teenz.' : '🌐 This is a public room. Anyone can join and read it, so do not share private things here.'}
+          {isPrivate ? '🔒 Messages in this group are end-to-end encrypted. Only members can read them, not even Amiko.' : '🌐 This is a public room. Anyone can join and read it, so do not share private things here.'}
         </div>
         {loading ? <div className="messages-loading">Loading…</div>
           : messages.length === 0 ? <div className="messages-empty"><Mascot mood="shy" size="4.5rem" /><p>No messages yet!</p><p>Say hi to the group 👋</p></div>

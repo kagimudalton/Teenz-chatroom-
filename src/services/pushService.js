@@ -17,7 +17,7 @@ export const registerPush = async (uid, onOpen) => {
     step = 'permission check'
     let perm = await p.checkPermissions()
     if (perm.receive !== 'granted') { step = 'permission request'; perm = await p.requestPermissions() }
-    if (perm.receive !== 'granted') return 'Notifications are blocked. Turn them on in Android Settings > Apps > Teenz Chat > Notifications.'
+    if (perm.receive !== 'granted') return 'Notifications are blocked. Turn them on in Android Settings > Apps > Amiko > Notifications.'
     step = 'channels'
     await p.createChannel({ id: 'messages', name: 'Messages', importance: 4, sound: 'default', vibration: true })
     await p.createChannel({ id: 'calls', name: 'Calls', importance: 5, sound: 'default', vibration: true, visibility: 1 })

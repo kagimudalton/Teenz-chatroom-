@@ -48,7 +48,7 @@ export const getGreeting = () => {
   try { if (localStorage.getItem(SEEN_KEY) === today) return null } catch { /* ignore */ }
   const m = now.getMonth() + 1, d = now.getDate(), dow = now.getDay()
   let g = null
-  if (m === 12 && d >= 24 && d <= 26) g = { emoji: '🎄', text: 'Ho ho ho! Merry Christmas from Teenz Chat!', speech: 'Ho, ho, ho! Merry Christmas!' }
+  if (m === 12 && d >= 24 && d <= 26) g = { emoji: '🎄', text: 'Ho ho ho! Merry Christmas from Amiko!', speech: 'Ho, ho, ho! Merry Christmas!' }
   else if ((m === 12 && d === 31) || (m === 1 && d === 1)) g = { emoji: '🎉', text: 'Happy New Year! Let’s make it a big one.', speech: 'Happy New Year!' }
   else if (m === 10 && d === 9) g = { emoji: '🇺🇬', text: 'Happy Independence Day!', speech: 'Happy Independence Day!' }
   else if (m === 5 && d === 1) g = { emoji: '🛠️', text: 'Happy Labour Day!', speech: 'Happy Labour Day!' }

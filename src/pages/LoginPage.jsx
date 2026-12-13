@@ -65,7 +65,7 @@ const LoginPage = () => {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-logo">Teenz<span>Chat</span></div>
+          <div className="auth-logo">Amiko</div>
           <p className="auth-subtitle">Welcome back 👋</p>
         </div>
         <button className="google-btn" onClick={handleGoogleLogin} disabled={loading}>

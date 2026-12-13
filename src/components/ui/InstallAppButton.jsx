@@ -57,7 +57,7 @@ const InstallAppButton = ({ variant = 'compact' }) => {
         <div className="lock-screen" onClick={() => setShowHelp(false)}>
           <div className="lock-screen-card" onClick={e => e.stopPropagation()}>
             <div className="lock-screen-icon">📲</div>
-            <h2>Install Teenz Chatroom</h2>
+            <h2>Install Amiko</h2>
             {isIOS() ? (
               <>
                 <p>iPhone/iPad don't let apps trigger this automatically — just do it manually:</p>

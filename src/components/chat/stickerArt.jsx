@@ -1,4 +1,4 @@
-// Teenz original sticker art: drawn as SVG (a few hundred bytes each, sharp at any size, no downloads).
+// Amiko original sticker art: drawn as SVG (a few hundred bytes each, sharp at any size, no downloads).
 // Real-sticker look: thick white outline, soft shadow, bold expressions. The characters and lettering are our own.
 const INK = '#1B1330'
 const BODY = 'M100 26C152 26 180 62 180 108C180 156 146 182 100 182C54 182 20 156 20 108C20 62 48 26 100 26Z'

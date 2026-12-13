@@ -23,9 +23,9 @@ export const clearInvite = () => { try { localStorage.removeItem(KEY) } catch { 
 
 export const shareInvite = async (username) => {
   const url = inviteLink(username)
-  const text = `Chat with me on Teenz! 💬 ${url}`
+  const text = `Chat with me on Amiko! 💬 ${url}`
   try {
-    if (navigator.share) { await navigator.share({ title: 'Join me on Teenz', text, url }); return 'shared' }
+    if (navigator.share) { await navigator.share({ title: 'Join me on Amiko', text, url }); return 'shared' }
   } catch (e) { if (e?.name === 'AbortError') return 'cancelled' }
   try { await navigator.clipboard.writeText(url); return 'copied' } catch { return 'failed' }
 }

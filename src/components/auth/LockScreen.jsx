@@ -25,7 +25,7 @@ const LockScreen = ({ pinHash, onUnlock }) => {
     <div className="lock-screen">
       <div className="lock-screen-card">
         <div className="lock-screen-icon">🔒</div>
-        <h2>Teenz Chatroom is locked</h2>
+        <h2>Amiko is locked</h2>
         <p>Enter your PIN to continue</p>
         <form onSubmit={handleSubmit}>
           <input

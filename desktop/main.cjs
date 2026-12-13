@@ -1,4 +1,4 @@
-// Teenz Chat for Windows. The whole web app is bundled inside this program (app/ folder) and served
+// Amiko for Windows. The whole web app is bundled inside this program (app/ folder) and served
 // to itself on a private local address, so it is a real installed app, not a website shortcut.
 const { app, BrowserWindow, shell, session, desktopCapturer, Menu } = require('electron')
 const path = require('path')
@@ -26,7 +26,7 @@ let win
 const createWindow = (port) => {
   win = new BrowserWindow({
     width: 1180, height: 780, minWidth: 420, minHeight: 600,
-    backgroundColor: '#04041A', title: 'Teenz Chat', autoHideMenuBar: true,
+    backgroundColor: '#04041A', title: 'Amiko', autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false },
   })

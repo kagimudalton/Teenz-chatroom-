@@ -98,7 +98,7 @@ export const getOrCreateRequestConversation = async (uid1, uid2) => {
 export const acceptRequest = (conversationId) => updateDoc(doc(db, 'conversations', conversationId), { pending: false })
 export const declineRequest = (conversationId) => deleteDoc(doc(db, 'conversations', conversationId))
 
-const UPDATE_MSG = 'This person needs the latest version of Teenz to receive private messages. Ask them to update the app so your chats stay private and encrypted.'
+const UPDATE_MSG = 'This person needs the latest version of Amiko to receive private messages. Ask them to update the app so your chats stay private and encrypted.'
 
 // Locks a payload for the other person. Returns null when they have not updated yet AND the roll-out window is open
 // (the caller then sends it unencrypted and marks it). Otherwise throws a plain-language error.

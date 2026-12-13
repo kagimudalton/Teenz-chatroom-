@@ -52,7 +52,7 @@ export const parseVcf = (text) => {
   return out
 }
 
-/** Finds which people in the file are on Teenz. */
+/** Finds which people in the file are on Amiko. */
 export const matchVcf = async (entries, selfUid) => {
   const found = new Map()
   const jobs = []
@@ -68,5 +68,5 @@ export const matchVcf = async (entries, selfUid) => {
 /** Makes a contact card of me so I can share it (phone to PC, or to a friend). */
 export const buildMyVcf = ({ username, email, includeEmail }) => [
   'BEGIN:VCARD', 'VERSION:3.0', `FN:${username}`, includeEmail && email ? `EMAIL:${email}` : null,
-  `NOTE:Find me on Teenz Chat as ${username}`, 'END:VCARD',
+  `NOTE:Find me on Amiko as ${username}`, 'END:VCARD',
 ].filter(Boolean).join('\r\n')

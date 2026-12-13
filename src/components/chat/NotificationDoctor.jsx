@@ -34,7 +34,7 @@ const NotificationDoctor = ({ onClose }) => {
       else {
         const perm = await P.checkPermissions().catch(() => ({}))
         if (perm.receive === 'granted') ok('Permission', 'Notifications are allowed.')
-        else { bad('Permission', 'Notifications are blocked. Tap "Turn on notifications" in Settings, or open Android Settings > Apps > Teenz Chat > Notifications and allow them.'); const a = await alarmPermissions(); if (a?.notifications === false) openAlarmSettings('notifications') }
+        else { bad('Permission', 'Notifications are blocked. Tap "Turn on notifications" in Settings, or open Android Settings > Apps > Amiko > Notifications and allow them.'); const a = await alarmPermissions(); if (a?.notifications === false) openAlarmSettings('notifications') }
       }
 
       // 3 server reachable
@@ -82,7 +82,7 @@ const NotificationDoctor = ({ onClose }) => {
       if (last) warn('Last message alert', `The last alert for a message you sent failed ${new Date(last.at).toLocaleString()}: ${last.msg}`)
 
       // 7 battery
-      warn('Battery saver', 'Many phones stop apps in the background. Open Android Settings > Apps > Teenz Chat > Battery and choose "Unrestricted" (on Tecno/Infinix/Xiaomi/Oppo also allow Autostart and lock the app in Recents).')
+      warn('Battery saver', 'Many phones stop apps in the background. Open Android Settings > Apps > Amiko > Battery and choose "Unrestricted" (on Tecno/Infinix/Xiaomi/Oppo also allow Autostart and lock the app in Recents).')
     } catch (e) {
       bad('Check stopped', e.message || String(e))
     } finally { setRunning(false) }

@@ -76,7 +76,7 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
         Intent decline = new Intent(this, CallDeclineReceiver.class);
         decline.putExtra("callId", data.get("callId") != null ? data.get("callId") : "");
         PendingIntent declinePi = PendingIntent.getBroadcast(this, CALL_NOTIFICATION_ID + 1, decline, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String title = data.get("title") != null ? data.get("title") : "Teenz";
+        String title = data.get("title") != null ? data.get("title") : "Amiko";
         String body = data.get("body") != null ? data.get("body") : "Incoming call";
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, chId)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
@@ -142,7 +142,7 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
 
     private void show(RemoteMessage msg, Map<String, String> data) {
         String text = unlock(data);
-        String title = data.get("title") != null ? data.get("title") : "Teenz";
+        String title = data.get("title") != null ? data.get("title") : "Amiko";
         String body = text != null ? text : (data.get("body") != null ? data.get("body") : "New message");
         String convo = data.get("conversationId") != null ? data.get("conversationId") : "chat";
 

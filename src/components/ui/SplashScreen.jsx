@@ -15,8 +15,7 @@ const SplashScreen = () => {
       <div className="splash-content">
         <div style={{ marginBottom: 10 }}><Mascot mood="happy" size="5.5rem" /></div>
         <div className="splash-logo">
-          <span className="splash-word-teenz">Teenz</span>
-          <span className="splash-word-chat">Chatroom</span>
+          <span className="splash-word-teenz">Amiko</span>
         </div>
         <div className="splash-tagline">Chat. Connect. Vibe. 🔥</div>
         <div className="splash-loader">

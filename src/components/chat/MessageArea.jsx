@@ -94,7 +94,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   }, [otherUser?.uid, messages.length])
   const shareUpdate = async () => {
     const url = 'https://github.com/kagimudalton/Teenz-chatroom-/releases/tag/latest'
-    const text = 'Update Teenz Chat so our chats are private and end-to-end encrypted:'
+    const text = 'Update Amiko so our chats are private and end-to-end encrypted:'
     try { if (navigator.share) { await navigator.share({ text, url }); return } } catch { return }
     try { await navigator.clipboard.writeText(`${text} ${url}`); toast.success('Update link copied. Send it to them.') } catch { toast(url) }
   }
@@ -754,7 +754,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
       {peerOld && !otherUser?.official && (
         <div className="old-app-banner">
-          <span>{plainFallbackAllowed() ? `⚠ ${nameOf(otherUser)} has not updated Teenz yet, so messages to them are NOT encrypted.` : `🔒 ${nameOf(otherUser)} has not updated Teenz yet and cannot receive messages until they do.`}</span>
+          <span>{plainFallbackAllowed() ? `⚠ ${nameOf(otherUser)} has not updated Amiko yet, so messages to them are NOT encrypted.` : `🔒 ${nameOf(otherUser)} has not updated Amiko yet and cannot receive messages until they do.`}</span>
           <button type="button" onClick={shareUpdate}>Send update link</button>
         </div>
       )}

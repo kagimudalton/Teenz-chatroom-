@@ -36,7 +36,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             open.putExtra("wake", "1");
             int id = in.getIntExtra("id", 8000);
             PendingIntent pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            String title = in.getStringExtra("title") != null ? in.getStringExtra("title") : "Teenz";
+            String title = in.getStringExtra("title") != null ? in.getStringExtra("title") : "Amiko";
             String body = in.getStringExtra("body") != null ? in.getStringExtra("body") : "";
             Notification n = new NotificationCompat.Builder(ctx, chId)
                     .setSmallIcon(android.R.drawable.ic_popup_reminder)

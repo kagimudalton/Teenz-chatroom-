@@ -39,7 +39,7 @@ const SignupPage = () => {
     setLoading(true)
     try {
       await signUpWithEmail({ email: form.email, password: form.password, username: form.username, ageVerified, photoFile })
-      toast.success('Welcome to Teenz Chat! 🎉')
+      toast.success('Welcome to Amiko! 🎉')
       navigate('/chat')
     } catch (err) {
       toast.error(getFriendlyAuthError(err))
@@ -52,7 +52,7 @@ const SignupPage = () => {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-logo">Teenz<span>Chat</span></div>
+          <div className="auth-logo">Amiko</div>
           <p className="auth-subtitle">{step === 1 ? 'Create your account ✨' : 'Almost there! 🚀'}</p>
         </div>
         <div className="step-dots">

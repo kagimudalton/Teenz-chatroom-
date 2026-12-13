@@ -50,7 +50,7 @@ public class NotifyKeysPlugin extends Plugin {
             android.content.Context c = getContext();
             android.content.Intent in = new android.content.Intent(c, AlarmReceiver.class);
             in.putExtra("id", id);
-            in.putExtra("title", call.getString("title", "Teenz"));
+            in.putExtra("title", call.getString("title", "Amiko"));
             in.putExtra("body", call.getString("body", ""));
             android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, in, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
             android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(android.content.Context.ALARM_SERVICE);

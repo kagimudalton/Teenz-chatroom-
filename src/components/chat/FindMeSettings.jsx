@@ -40,7 +40,7 @@ const FindMeSettings = () => {
         Let people who know my email find me
       </label>
       <p style={{ fontSize: '.78rem', color: 'var(--text-muted)', margin: '8px 0 10px' }}>
-        A phone number is <b>optional</b>. Teenz works fully with email only. If you add one, only a one-way code is saved, never the number itself.
+        A phone number is <b>optional</b>. Amiko works fully with email only. If you add one, only a one-way code is saved, never the number itself.
       </p>
       {hasPhone ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '.9rem' }}>

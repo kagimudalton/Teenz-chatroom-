@@ -41,7 +41,7 @@ const FV = new Proxy({}, { get: (_, k) => { const F = admin.firestore.FieldValue
 
 // Announcements come from an official sender, never from the admin's own account
 const SYSTEM_UID = 'teenz_team'
-const SYSTEM_NAME = 'Teenz Team'
+const SYSTEM_NAME = 'Amiko Team'
 
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     const text = String(b.text || '').trim().slice(0, 1000)
     if (!text) return res.status(400).json({ error: 'Message is empty' })
     const adminName = SYSTEM_NAME
-    await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Teenz team', official: true, photoURL: null, createdAt: FV.serverTimestamp() }, { merge: true })
+    await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Amiko team', official: true, photoURL: null, createdAt: FV.serverTimestamp() }, { merge: true })
 
     let delivered = 0
     for (let i = 0; i < targets.length; i += 200) {

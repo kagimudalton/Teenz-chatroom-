@@ -54,8 +54,8 @@ public class ScreenShareService extends Service {
         }
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(getApplicationInfo().icon)
-                .setContentTitle("Teenz is sharing your screen")
-                .setContentText("Open Teenz and tap Stop share to end it")
+                .setContentTitle("Amiko is sharing your screen")
+                .setContentText("Open Amiko and tap Stop share to end it")
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1701, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);

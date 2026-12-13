@@ -62,7 +62,7 @@ const ScheduleModal = ({ conversationId, receiverId, initialText, onClose, onSch
           </div>
           <input className="search-input" type="datetime-local" value={when} min={toLocalInput(Date.now() + 60000)} onChange={(e) => setWhen(e.target.value)} />
           <button className="auth-submit-btn" onClick={handleSchedule} disabled={saving || !text.trim()}>{saving ? 'Working…' : capsule ? 'Seal and send' : 'Schedule'}</button>
-          <p className="contact-hint" style={{ marginTop: 10 }}>Sends automatically at that time while Teenz Chat is open on one of your devices. If it's closed, it sends the next time you open the app.</p>
+          <p className="contact-hint" style={{ marginTop: 10 }}>Sends automatically at that time while Amiko is open on one of your devices. If it's closed, it sends the next time you open the app.</p>
           {pending.length > 0 && (
             <div className="schedule-list">
               <h4>Waiting to send</h4>

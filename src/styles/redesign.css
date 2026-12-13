@@ -1,5 +1,5 @@
 /* ============================================================
-   Teenz redesign: flat, app-like look with Dark and Light modes.
+   Amiko redesign: flat, app-like look with Dark and Light modes.
    Loaded after global.css. Colours come from the tokens below.
    ============================================================ */
 :root, :root[data-mode="dark"] {
@@ -161,7 +161,7 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .sticker-picker-item .sticker-display { font-size: 3.4rem; }
 .msg-sticker .sticker-display { font-size: 8rem; }
 
-/* ---------- Teenz signature: glossy blob look + squish ---------- */
+/* ---------- Amiko signature: glossy blob look + squish ---------- */
 .mascot { display: inline-block; line-height: 1; }
 .mascot svg { display: block; }
 .mascot-float { animation: mascotFloat 3.2s ease-in-out infinite; }

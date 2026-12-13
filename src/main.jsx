@@ -34,7 +34,7 @@ if ('serviceWorker' in navigator && !isNativeApp) {
         newWorker.addEventListener('statechange', () => {
           if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
             // New version available — show update prompt
-            if (confirm('🔄 New version of Teenz Chatroom available! Update now?')) {
+            if (confirm('🔄 New version of Amiko available! Update now?')) {
               newWorker.postMessage('skipWaiting')
               window.location.reload()
             }

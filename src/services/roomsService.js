@@ -2,7 +2,7 @@ import { collection, query, where, getDocs, getDoc, setDoc, doc, updateDoc, arra
 import { db } from './firebase.js'
 
 const ROOMS = [
-  ['lounge', 'Teenz Lounge', '🏠', 'The main hangout. Say hi!'],
+  ['lounge', 'Amiko Lounge', '🏠', 'The main hangout. Say hi!'],
   ['music', 'Music', '🎵', 'Songs, artists, playlists'],
   ['gaming', 'Gaming', '🎮', 'Games, squads, clips'],
   ['school', 'School & Study', '📚', 'Homework help, exams, school life'],
@@ -31,7 +31,7 @@ export const joinRoom = async (roomId, uid) => {
   await updateDoc(doc(db, 'groups', roomId), { members: arrayUnion(uid), [`unreadCount.${uid}`]: 0 })
 }
 
-/** New users land in Teenz Lounge automatically (once per account, per device). */
+/** New users land in Amiko Lounge automatically (once per account, per device). */
 export const autoJoinLounge = async (uid) => {
   const key = `teenz_lounge_${uid}`
   try { if (localStorage.getItem(key)) return } catch { /* ignore */ }

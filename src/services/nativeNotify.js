@@ -62,7 +62,7 @@ export const ensureAlarmPermissions = async () => {
   if (!p) return true
   const missing = ['notifications', 'exact', 'fullscreen'].filter((k) => p[k] === false)
   if (!missing.length) return true
-  const ok = window.confirm(`To wake your phone on time, Teenz needs permission to: ${missing.map((k) => NEED[k]).join(', ')}.\n\nOpen the settings page now?`)
+  const ok = window.confirm(`To wake your phone on time, Amiko needs permission to: ${missing.map((k) => NEED[k]).join(', ')}.\n\nOpen the settings page now?`)
   if (ok) await openAlarmSettings(missing[0])
   return false
 }

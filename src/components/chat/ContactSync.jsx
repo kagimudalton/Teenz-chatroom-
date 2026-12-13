@@ -37,7 +37,7 @@ const ContactSync = ({ onStartConversation, onClose }) => {
       const matched = await matchContactsWithUsers(phoneContacts)
       setContacts(matched)
       setTab('contacts')
-      toast.success(`Found ${matched.length} contacts on Teenz Chatroom! 🎉`)
+      toast.success(`Found ${matched.length} contacts on Amiko! 🎉`)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -88,7 +88,7 @@ const ContactSync = ({ onStartConversation, onClose }) => {
         {tab === 'contacts' && contacts.length === 0 && (
           <div className="sync-contacts-section">
             <div className="sync-icon">📱</div>
-            <p>Find friends from your phone contacts who are on Teenz Chatroom</p>
+            <p>Find friends from your phone contacts who are on Amiko</p>
             <button
               className="auth-submit-btn"
               onClick={handleSyncContacts}

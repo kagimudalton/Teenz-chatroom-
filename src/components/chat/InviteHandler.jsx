@@ -8,7 +8,7 @@ import { takeInvite, clearInvite } from '../../services/inviteService.js'
 import { autoJoinLounge } from '../../services/roomsService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 
-/** Handles invite links (/u/name) after sign-in and puts new users in Teenz Lounge. */
+/** Handles invite links (/u/name) after sign-in and puts new users in Amiko Lounge. */
 const InviteHandler = ({ onStart }) => {
   const { user } = useAuth()
   const { ready } = useContacts()
@@ -47,7 +47,7 @@ const InviteHandler = ({ onStart }) => {
       <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ textAlign: 'center', padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'center' }}><UserAvatar user={inviter} size={72} /></div>
         <h2 style={{ marginTop: 12 }}>@{inviter.username}</h2>
-        <p style={{ color: 'var(--text-secondary)', margin: '6px 0 16px' }}>invited you to chat on Teenz</p>
+        <p style={{ color: 'var(--text-secondary)', margin: '6px 0 16px' }}>invited you to chat on Amiko</p>
         <button className="auth-submit-btn" disabled={busy} onClick={accept}>{busy ? 'Connecting…' : 'Add & say hi 👋'}</button>
         <button type="button" onClick={close} style={{ marginTop: 10, background: 'none', color: 'var(--text-muted)' }}>Not now</button>
       </div>

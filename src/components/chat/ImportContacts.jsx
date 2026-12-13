@@ -5,7 +5,7 @@ import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import { saveContact } from '../../services/contactsService.js'
 import { parseVcf, matchVcf, buildMyVcf } from '../../services/findService.js'
 
-/** Import a .vcf contacts file (from phone or PC) and save the people who are on Teenz. Also share my own card. */
+/** Import a .vcf contacts file (from phone or PC) and save the people who are on Amiko. Also share my own card. */
 const ImportContacts = ({ onDone }) => {
   const { user, userProfile } = useAuth()
   const { contacts } = useContacts()
@@ -23,7 +23,7 @@ const ImportContacts = ({ onDone }) => {
       const res = (await matchVcf(entries, user.uid)).filter((m) => !contacts[m.profile.uid])
       setMatches(res)
       setPicked(Object.fromEntries(res.map((m) => [m.profile.uid, true])))
-      toast.success(`${entries.length} contacts read, ${res.length} new people on Teenz`)
+      toast.success(`${entries.length} contacts read, ${res.length} new people on Amiko`)
     } catch (err) { toast.error('Could not read that file: ' + (err.message || '')) } finally { setBusy(false) }
   }
 
@@ -41,7 +41,7 @@ const ImportContacts = ({ onDone }) => {
     const text = buildMyVcf({ username: userProfile?.username || 'Me', email: user.email, includeEmail: userProfile?.findByEmail !== false })
     const file = new File([text], `${userProfile?.username || 'me'}.vcf`, { type: 'text/vcard' })
     try {
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'My Teenz contact' }); return }
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'My Amiko contact' }); return }
     } catch { /* fall through to download */ }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click()
   }
@@ -58,7 +58,7 @@ const ImportContacts = ({ onDone }) => {
 
       {matches && (
         <div style={{ marginTop: 14 }}>
-          {matches.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>Nobody new from that file is on Teenz yet.</p> : (
+          {matches.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>Nobody new from that file is on Amiko yet.</p> : (
             <>
               {matches.map((m) => (
                 <label key={m.profile.uid} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px' }}>
