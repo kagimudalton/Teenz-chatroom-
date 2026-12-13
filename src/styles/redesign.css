@@ -362,3 +362,19 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .ib.send.active{background:var(--accent-purple);color:var(--accent-on)}
 .ib.send:disabled{opacity:.7;cursor:default}
 .msg-header .hb::before,.msg-header .hb::after,.msg-input-bar .ib::before,.msg-input-bar .ib::after{content:none!important;display:none!important}
+
+/* ---- Header polish: tidy back arrow, coloured call buttons, no stray X on phones ---- */
+.hb-back{display:none;margin-right:-2px;color:var(--text-primary)}
+@media (max-width:768px){.hb-back{display:inline-flex}.hb-exit{display:none!important}}
+.msg-header .back-to-sidebar{display:none!important}
+.hb-call{background:rgba(37,211,102,.16);color:#25d366}
+.hb-video{background:rgba(124,92,255,.18);color:#8b6fff}
+.hb-call:active{background:rgba(37,211,102,.3)}.hb-video:active{background:rgba(124,92,255,.32)}
+.msg-header-actions{gap:8px;padding-right:4px}
+.msg-header-actions .hb-call,.msg-header-actions .hb-video{width:38px;height:38px}
+.room-avatar{flex:0 0 auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;background:none;border:0;box-shadow:none;animation:none}
+.room-avatar::before,.room-avatar::after{content:none!important}
+.msg-header-name,.msg-header-status{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-info-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}
+.group-info-photo-fallback{width:96px;height:96px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:2.6rem;background:linear-gradient(135deg,var(--accent-purple),#5ad0ff)}
+.group-info-header{text-align:center}

@@ -42,6 +42,7 @@ const FV = new Proxy({}, { get: (_, k) => { const F = admin.firestore.FieldValue
 // Announcements come from an official sender, never from the admin's own account
 const SYSTEM_UID = 'teenz_team'
 const SYSTEM_NAME = 'Amiko Team'
+const require_ts = () => createRequire(import.meta.url)('firebase-admin/firestore').Timestamp
 
 const cors = (res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -62,17 +63,40 @@ export default async function handler(req, res) {
     if (!allowed.includes(adminUid)) return res.json({ admin: false })
 
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
+
+    // The developer sets the picture of a public room (members cannot edit public rooms)
+    if (b.roomPhoto) {
+      const id = String(b.roomPhoto.roomId || '')
+      const url = String(b.roomPhoto.photoURL || '')
+      if (!id || !/^https:\/\//.test(url)) return res.status(400).json({ error: 'Missing room or picture' })
+      const ref = db.doc(`groups/${id}`)
+      const g = await ref.get()
+      if (!g.exists || g.data().creatorId !== 'teenz') return res.status(400).json({ error: 'Only the built-in public rooms can be changed here' })
+      await ref.update({ photoURL: url })
+      return res.json({ admin: true, ok: true })
+    }
+
     const usersSnap = await db.collection('users').select('fcmTokens', 'username').get()
     const targets = usersSnap.docs.filter((d) => d.id !== adminUid && d.id !== SYSTEM_UID)
     if (b.check) return res.json({ admin: true, users: targets.length })
 
     const text = String(b.text || '').trim().slice(0, 1000)
-    if (!text) return res.status(400).json({ error: 'Message is empty' })
+    const mediaURL = /^https:\/\//.test(String(b.mediaURL || '')) ? String(b.mediaURL) : null
+    const mediaType = mediaURL ? (b.mediaType === 'video' ? 'video' : 'image') : null
+    const mode = ['message', 'status', 'both'].includes(b.mode) ? b.mode : 'message'
+    if (!text && !mediaURL) return res.status(400).json({ error: 'Write something or attach a photo or video' })
     const adminName = SYSTEM_NAME
-    await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Amiko team', official: true, photoURL: null, createdAt: FV.serverTimestamp() }, { merge: true })
+    await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Amiko team', official: true, createdAt: FV.serverTimestamp() }, { merge: true })
+    const preview = text || (mediaType === 'video' ? '🎬 Video' : '📷 Photo')
 
     let delivered = 0
-    for (let i = 0; i < targets.length; i += 200) {
+    if (mode === 'status' || mode === 'both') {
+      const Timestamp = require_ts()
+      const story = { ownerId: SYSTEM_UID, mediaURL, type: mediaURL ? mediaType : 'text', caption: mediaURL ? text : '', musicURL: null, createdAt: FV.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), viewerCount: 0 }
+      if (!mediaURL) { story.text = text; story.background = String(b.background || 'purple-cyan') }
+      await db.collection('stories').add(story)
+    }
+    if (mode !== 'status') for (let i = 0; i < targets.length; i += 200) {
       const chunk = targets.slice(i, i + 200)
       const convRefs = chunk.map((d) => db.doc(`conversations/${[SYSTEM_UID, d.id].sort().join('_')}`))
       const convSnaps = await db.getAll(...convRefs)
@@ -82,12 +106,12 @@ export default async function handler(req, res) {
         const conversationId = convRef.id
         const msgRef = convRef.collection('messages').doc()
         batch.set(msgRef, {
-          messageId: msgRef.id, conversationId, senderId: SYSTEM_UID, receiverId: d.id, type: 'text', text, mediaURL: null,
+          messageId: msgRef.id, conversationId, senderId: SYSTEM_UID, receiverId: d.id, type: mediaType || 'text', text, mediaURL,
           stickerId: null, callType: null, callStatus: null, replyTo: null, viewOnce: false, viewOnceOpened: false,
           status: 'sent', createdAt: FV.serverTimestamp(), expiresAt: null, deletedFor: [], announcement: true,
         })
         const base = {
-          lastMessage: { text, type: 'text', senderId: SYSTEM_UID }, lastMessageAt: FV.serverTimestamp(),
+          lastMessage: { text: preview, type: mediaType || 'text', senderId: SYSTEM_UID }, lastMessageAt: FV.serverTimestamp(),
           unreadCount: { [d.id]: FV.increment(1) },
         }
         if (convSnaps[k].exists) batch.set(convRef, base, { merge: true })
@@ -97,18 +121,18 @@ export default async function handler(req, res) {
       await batch.commit()
     }
 
-    const tokens = targets.flatMap((d) => d.data().fcmTokens || [])
+    const tokens = mode === 'status' ? [] : targets.flatMap((d) => d.data().fcmTokens || [])
     let pushed = 0
     for (let i = 0; i < tokens.length; i += 500) {
       const r = await admin.messaging().sendEachForMulticast({
         tokens: tokens.slice(i, i + 500),
-        notification: { title: `📣 ${adminName}`, body: text.slice(0, 140) },
+        notification: { title: `📣 ${adminName}`, body: preview.slice(0, 140) },
         data: { type: 'announcement' },
         android: { priority: 'high', notification: { channelId: 'messages', sound: 'default' } },
       })
       pushed += r.successCount
     }
-    return res.json({ admin: true, delivered, pushed })
+    return res.json({ admin: true, delivered, pushed, status: mode !== 'message' })
   } catch (e) {
     console.error(e)
     return res.status(500).json({ error: e.message, where: String(e.stack || '').split('\n')[1] || '' })

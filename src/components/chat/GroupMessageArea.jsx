@@ -221,12 +221,12 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
       )}
       {/* Header */}
       <div className="msg-header">
-        <button className="back-to-sidebar" onClick={onBackToSidebar} />
-        <div className="msg-header-user">
-          <div className="group-avatar-ring">
+        <button type="button" className="hb hb-back" onClick={onBackToSidebar} aria-label="Back"><Ico name="back" size={26} /></button>
+        <div className="msg-header-user" onClick={(e) => { e.stopPropagation(); setShowGroupInfo(true) }}>
+          <div className="room-avatar">
             {group.photoURL
-              ? <img src={group.photoURL} style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: group.photoURL, type: 'image' }) }} />
-              : <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--accent-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>👥</div>
+              ? <img src={group.photoURL} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: group.photoURL, type: 'image' }) }} />
+              : <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent-purple),#5ad0ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem' }}>{group.name?.match(/\p{Extended_Pictographic}/u)?.[0] || '👥'}</div>
             }
           </div>
           <div>
@@ -237,7 +237,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
         <div className="msg-header-actions">
           <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" aria-label="More"><Ico name="more" /></button>
           {onExitChat && (
-            <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
+            <button type="button" className="hb hb-exit" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
           )}
         </div>
         {showMenu && (

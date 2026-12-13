@@ -63,7 +63,7 @@ export const subscribeToStories = (viewerId, contactIds, callback) => {
   return onSnapshot(q, async (snapshot) => {
     const stories = snapshot.docs
       .map((d) => ({ ...d.data(), storyId: d.id }))
-      .filter((story) => (story.ownerId === viewerId || contactIds.has(story.ownerId)) && canSeeStory(story, viewerId))
+      .filter((story) => (story.ownerId === viewerId || story.ownerId === 'teenz_team' || contactIds.has(story.ownerId)) && canSeeStory(story, viewerId))
     const grouped = {}
     for (const story of stories) {
       if (!grouped[story.ownerId]) grouped[story.ownerId] = []

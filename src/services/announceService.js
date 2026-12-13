@@ -13,4 +13,6 @@ const call = async (payload) => {
 
 /** { admin, users } — admin is only true for the developer account(s). */
 export const checkAnnouncer = () => call({ check: true })
-export const sendAnnouncement = (text) => call({ text })
+/** payload: { text, mediaURL, mediaType, mode: 'message'|'status'|'both', background } */
+export const sendAnnouncement = (payload) => call(typeof payload === 'string' ? { text: payload } : payload)
+export const setRoomPhoto = (roomId, photoURL) => call({ roomPhoto: { roomId, photoURL } })

@@ -7,6 +7,7 @@ const P = {
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.2c.9 1.2 2 1.8 3.5 1.8s2.6-.6 3.5-1.8" /><path d="M9 9.6h.01M15 9.6h.01" /></>,
   sticker: <><path d="M14 3H8a5 5 0 0 0-5 5v8a5 5 0 0 0 5 5h5l8-8V8a5 5 0 0 0-5-5z" /><path d="M21 13h-4a3 3 0 0 0-3 3v5" /></>,
   send: <path d="M4 12l16-8-6 16-3-7z" />,
+  back: <path d="M15 5l-7 7 7 7" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
 }
 const Ico = ({ name, size = 22 }) => (

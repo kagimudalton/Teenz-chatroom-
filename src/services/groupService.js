@@ -282,3 +282,9 @@ export const forwardToGroup = async (groupId, senderId, senderName, originalMsg)
   }
   throw new Error('This kind of message cannot be forwarded.')
 }
+
+export const setGroupPhoto = async (groupId, file) => {
+  const photoURL = await uploadToCloudinary(file, 'image')
+  await updateDoc(doc(db, 'groups', groupId), { photoURL })
+  return photoURL
+}

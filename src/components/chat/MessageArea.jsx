@@ -487,7 +487,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
       {/* Header */}
       <div className="msg-header" style={{ '--vibe-line': vibePair(user?.uid, otherUser?.uid) }}>
-        <button className="back-to-sidebar" onClick={onBackToSidebar} />
+        <button type="button" className="hb hb-back" onClick={onBackToSidebar} aria-label="Back"><Ico name="back" size={26} /></button>
         <div className="msg-header-user">
           <UserAvatar user={otherUser} size={38} showViewer={true} />
           <div>
@@ -498,11 +498,11 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           </div>
         </div>
         <div className="msg-header-actions">
-          {!otherUser?.official && <button type="button" className="hb" onClick={() => onStartCall('audio')} title="Voice call" aria-label="Voice call"><Ico name="phone" /></button>}
-          {!otherUser?.official && <button type="button" className="hb" onClick={() => onStartCall('video')} title="Video call" aria-label="Video call"><Ico name="video" /></button>}
+          {!otherUser?.official && <button type="button" className="hb hb-call" onClick={() => onStartCall('audio')} title="Voice call" aria-label="Voice call"><Ico name="phone" /></button>}
+          {!otherUser?.official && <button type="button" className="hb hb-video" onClick={() => onStartCall('video')} title="Video call" aria-label="Video call"><Ico name="video" /></button>}
           <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); setShowMenu(v => !v) }} title="More" aria-label="More"><Ico name="more" /></button>
           {onExitChat && (
-            <button type="button" className="hb" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
+            <button type="button" className="hb hb-exit" onClick={(e) => { e.stopPropagation(); onExitChat() }} title="Close chat" aria-label="Close chat"><Ico name="close" size={20} /></button>
           )}
         </div>
         {showMenu && (

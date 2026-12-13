@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { getMemberProfiles, removeGroupMember, promoteToAdmin, demoteFromAdmin, addGroupMember, leaveGroup } from '../../services/groupService.js'
+import { setGroupPhoto, getMemberProfiles, removeGroupMember, promoteToAdmin, demoteFromAdmin, addGroupMember, leaveGroup } from '../../services/groupService.js'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
 import { getUserProfile } from '../../services/contactsService.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
+import { checkAnnouncer, setRoomPhoto } from '../../services/announceService.js'
+import { uploadToCloudinary } from '../../services/cloudinaryService.js'
 
 const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
   const [members, setMembers] = useState([])
@@ -14,6 +16,21 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
   const [contactProfiles, setContactProfiles] = useState([])
 
   const isAdmin = (group.admins || []).includes(currentUserId)
+  const [isDev, setIsDev] = useState(false)
+  const [photo, setPhoto] = useState(group.photoURL || '')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  useEffect(() => { if (group.isPublic) checkAnnouncer().then((r) => setIsDev(!!r?.admin)).catch(() => {}) }, [group.isPublic])
+  const canPhoto = group.isPublic ? isDev : isAdmin
+  const pickPhoto = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''
+    if (!f) return
+    setPhotoBusy(true)
+    try {
+      if (group.isPublic) { const url = await uploadToCloudinary(f, 'image'); await setRoomPhoto(group.id, url); setPhoto(url) }
+      else setPhoto(await setGroupPhoto(group.id, f))
+      toast.success('Picture updated')
+    } catch (err) { toast.error(err.message || 'Could not change the picture') } finally { setPhotoBusy(false) }
+  }
 
   useEffect(() => {
     loadMembers()
@@ -89,10 +106,16 @@ const GroupInfoModal = ({ group, currentUserId, onClose, onLeft }) => {
         </div>
 
         <div className="group-info-header">
-          {group.photoURL ? (
-            <img src={group.photoURL} className="group-info-photo" />
+          {photo ? (
+            <img src={photo} className="group-info-photo" />
           ) : (
-            <div className="group-info-photo-fallback">👥</div>
+            <div className="group-info-photo-fallback">{group.name?.match(/\p{Extended_Pictographic}/u)?.[0] || '👥'}</div>
+          )}
+          {canPhoto && (
+            <label className="set-chip-btn" style={{ cursor: 'pointer', margin: '8px auto 0', display: 'inline-block' }}>
+              {photoBusy ? 'Uploading…' : '📷 Change picture'}
+              <input type="file" accept="image/*" style={{ display: 'none' }} onChange={pickPhoto} disabled={photoBusy} />
+            </label>
           )}
           <h3>{group.name}</h3>
           <p>{members.length} members</p>
