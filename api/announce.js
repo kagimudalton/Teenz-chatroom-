@@ -82,12 +82,13 @@ export default async function handler(req, res) {
 
     const text = String(b.text || '').trim().slice(0, 1000)
     const mediaURL = /^https:\/\//.test(String(b.mediaURL || '')) ? String(b.mediaURL) : null
-    const mediaType = mediaURL ? (b.mediaType === 'video' ? 'video' : 'image') : null
-    const mode = ['message', 'status', 'both'].includes(b.mode) ? b.mode : 'message'
+    const mediaType = mediaURL ? (b.mediaType === 'video' ? 'video' : b.mediaType === 'audio' ? 'audio' : 'image') : null
+    let mode = ['message', 'status', 'both'].includes(b.mode) ? b.mode : 'message'
+    if (mediaType === 'audio') mode = 'message' // voice notes go to chats only
     if (!text && !mediaURL) return res.status(400).json({ error: 'Write something or attach a photo or video' })
     const adminName = SYSTEM_NAME
     await db.doc(`users/${SYSTEM_UID}`).set({ uid: SYSTEM_UID, username: SYSTEM_NAME, displayName: SYSTEM_NAME, bio: 'Official messages from the Amiko team', official: true, createdAt: FV.serverTimestamp() }, { merge: true })
-    const preview = text || (mediaType === 'video' ? '🎬 Video' : '📷 Photo')
+    const preview = text || (mediaType === 'video' ? '🎬 Video' : mediaType === 'audio' ? '🎤 Voice message' : '📷 Photo')
 
     let delivered = 0
     if (mode === 'status' || mode === 'both') {
