@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import PhotoEditor from './PhotoEditor.jsx'
 
 const QUALITIES = [
   { id: 'original', label: 'Original', max: 0, q: 1 },
@@ -31,7 +32,9 @@ const processImage = (file, rotation, quality) => new Promise((resolve, reject) 
 const fmt = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB'
 
 /** Look at a photo/video before it is sent: rotate, pick quality, make it view-once. */
-const MediaPreview = ({ file, type, viewOnce: initialViewOnce, allowViewOnce = true, onSend, onCancel }) => {
+const MediaPreview = ({ file: originalFile, type, viewOnce: initialViewOnce, allowViewOnce = true, onSend, onCancel }) => {
+  const [file, setFile] = useState(originalFile)
+  const [editing, setEditing] = useState(false)
   const url = useMemo(() => URL.createObjectURL(file), [file])
   useEffect(() => () => URL.revokeObjectURL(url), [url])
   const [rotation, setRotation] = useState(0)
@@ -62,6 +65,7 @@ const MediaPreview = ({ file, type, viewOnce: initialViewOnce, allowViewOnce = t
       <div className="media-preview-tools">
         {type === 'image' && (
           <>
+            <button type="button" onClick={() => setEditing(true)}>✏️ Edit</button>
             <button type="button" onClick={() => setRotation((r) => (r + 270) % 360)}>⟲ Rotate left</button>
             <button type="button" onClick={() => setRotation((r) => (r + 90) % 360)}>⟳ Rotate right</button>
             <select value={qualityId} onChange={(e) => setQualityId(e.target.value)}>
@@ -72,6 +76,7 @@ const MediaPreview = ({ file, type, viewOnce: initialViewOnce, allowViewOnce = t
         {allowViewOnce && <label className="media-preview-once"><input type="checkbox" checked={viewOnce} onChange={(e) => setViewOnce(e.target.checked)} /> ① View once</label>}
         <button type="button" className="media-preview-send" disabled={busy} onClick={send}>{busy ? 'Preparing…' : 'Send ➤'}</button>
       </div>
+      {editing && <PhotoEditor file={file} onCancel={() => setEditing(false)} onDone={(f) => { setFile(f); setRotation(0); setEditing(false) }} />}
     </div>
   )
 }
