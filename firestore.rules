@@ -110,6 +110,12 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.reporterId == request.auth.uid;
       allow read, update, delete: if false;
     }
+    // Safe walk: only the walker and the one person following can read it; only the walker changes it
+    match /walks/{walkId} {
+      allow read: if request.auth != null && (request.auth.uid == resource.data.ownerId || request.auth.uid == resource.data.watcherId);
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
+    }
     match /stories/{storyId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;

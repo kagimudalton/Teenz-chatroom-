@@ -21,6 +21,9 @@ import LazyVideo from './LazyVideo.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
 import { ensureAlarmPermissions, setScreenSecure } from '../../services/nativeNotify.js'
 import PlanCard from './PlanCard.jsx'
+import WalkCard from './WalkCard.jsx'
+import WalkModal from './WalkModal.jsx'
+import { isWalk } from '../../utils/walk.js'
 import PlanModal from './PlanModal.jsx'
 import { isPlan } from '../../utils/plan.js'
 import { addReminder } from '../../services/remindersService.js'
@@ -68,6 +71,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const [fullscreenMedia, setFullscreenMedia] = useState(null)
   const [showSchedule, setShowSchedule] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
+  const [showWalk, setShowWalk] = useState(false)
   const [counterPlan, setCounterPlan] = useState(null)
   const [nowTick, setNowTick] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNowTick(Date.now()), 15000); return () => clearInterval(t) }, [])
@@ -418,6 +422,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   return (
     <div className="message-area" onClick={() => { setShowMediaMenu(false); setShowMenu(false); setShowEmoji(false); setShowStickers(false); setShowDisappearingMenu(false); setContextMenu(null) }}>
+      {showWalk && <WalkModal me={user.uid} other={otherUser.uid} otherName={nameOf(otherUser)} onClose={() => setShowWalk(false)} onSend={(t) => sendTextMessage(conversationId, user.uid, otherUser.uid, t, null, disappearingDuration)} />}
       {(showPlan || counterPlan) && <PlanModal initial={counterPlan} onClose={() => { setShowPlan(false); setCounterPlan(null) }} onSend={(t) => sendTextMessage(conversationId, user.uid, otherUser.uid, t, null, disappearingDuration)} />}
       {showSchedule && (
         <ScheduleModal conversationId={conversationId} receiverId={otherUser.uid} initialText={text} onClose={() => setShowSchedule(false)} onScheduled={() => setText('')} />
@@ -622,10 +627,11 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                       {msg.type === 'text' && msg.unlockAt && msg.unlockAt > nowTick && msg.senderId === user.uid && (
                         <div className="capsule-tag">🎁 Time capsule · opens {new Date(msg.unlockAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
                       )}
+                      {msg.type === 'text' && isWalk(msg.text) && <WalkCard text={msg.text} myUid={user.uid} otherName={nameOf(otherUser)} />}
                       {msg.type === 'text' && isPlan(msg.text) && (
                         <PlanCard msg={msg} text={msg.text} collectionPath={`conversations/${conversationId}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} onCounter={setCounterPlan} />
                       )}
-                      {msg.type === 'text' && !isPlan(msg.text) && !(msg.unlockAt && msg.unlockAt > nowTick && msg.senderId !== user.uid) && (
+                      {msg.type === 'text' && !isPlan(msg.text) && !isWalk(msg.text) && !(msg.unlockAt && msg.unlockAt > nowTick && msg.senderId !== user.uid) && (
                         <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}>
                           <FormattedText text={msg.text} />
                           {msg.edited && <span className="msg-edited"> (edited)</span>}
@@ -781,6 +787,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
               <button type="button" onClick={() => { viewOnceNextRef.current = true; imageInputRef.current?.click(); setShowMediaMenu(false) }}>① Photo · view once</button>
               <button type="button" onClick={() => { viewOnceNextRef.current = true; videoInputRef.current?.click(); setShowMediaMenu(false) }}>① Video · view once</button>
               <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}>📅 Plan it</button>
+              {!otherUser?.official && <button type="button" onClick={() => { setShowWalk(true); setShowMediaMenu(false) }}>🚶 Safe walk</button>}
               <button type="button" onClick={() => { setShowSchedule(true); setShowMediaMenu(false) }}>🕒 Schedule message</button>
             </div>
           )}

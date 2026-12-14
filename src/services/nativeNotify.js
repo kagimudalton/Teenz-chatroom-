@@ -93,3 +93,14 @@ export const rememberPeersOf = async (uids) => {
     } catch { warmed.delete(peer) /* try again next time */ }
   }
 }
+
+/** Safe walk, phone app: keep tracking while Amiko is in the background. Returns a stop function, or null where the phone can't. */
+export const startWalkTracking = async (who, onPosition) => {
+  const P = getNativePlugin('NotifyKeys')
+  if (!isNativeApp() || !P?.startWalkService || !P?.addListener) return null
+  try {
+    const handle = await P.addListener('walkLocation', (p) => { try { onPosition(p) } catch { /* ignore */ } })
+    await P.startWalkService({ who })
+    return async () => { try { await handle?.remove?.() } catch { /* ignore */ } try { await P.stopWalkService() } catch { /* ignore */ } }
+  } catch { return null }
+}

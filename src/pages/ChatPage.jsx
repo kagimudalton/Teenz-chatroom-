@@ -13,6 +13,10 @@ import OfflineBanner from '../components/ui/OfflineBanner.jsx'
 import toast from 'react-hot-toast'
 import { previewText } from '../utils/plan.js'
 import { getSeen, allSeen } from '../utils/seenStories.js'
+import ConnectionBanner from '../components/ui/ConnectionBanner.jsx'
+import { useConnection } from '../hooks/useConnection.js'
+import WalkBar from '../components/chat/WalkBar.jsx'
+import { sendTextMessage } from '../services/chatService.js'
 import StoryViewer from '../components/stories/StoryViewer.jsx'
 import { vibeOf } from '../utils/vibe.js'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
@@ -74,6 +78,7 @@ const ChatPage = () => {
   const seenSet = getSeen(user?.uid)
   void seenTick
   const unseenOwnerIds = new Set(storiesByUser.filter((g) => g.user?.uid !== user?.uid && !allSeen(seenSet, g.stories)).map((g) => g.user?.uid))
+  const connState = useConnection(user?.uid)
   const { conversations, loading: convsLoading } = useConversations()
   // phone app: let Android learn everyone's chat keys, so closed-app alerts can show the real message
   useEffect(() => { rememberPeersOf((conversations || []).map((c) => c.otherUser?.uid)) }, [conversations])
@@ -382,6 +387,7 @@ const ChatPage = () => {
       {showProfile && <ProfilePage onClose={() => setShowProfile(false)} />}
 
       <aside className={`chat-sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
+        <ConnectionBanner state={connState} />
         <div className="app-bar">
           {searchOpen ? (
             <div className="app-search">
@@ -538,6 +544,8 @@ const ChatPage = () => {
       </aside>
 
       <main className="chat-main">
+        <ConnectionBanner state={connState} className="in-main" />
+        <WalkBar onArrived={(w) => sendTextMessage([user.uid, w.watcherId].sort().join('_'), user.uid, w.watcherId, '✅ I arrived safe. Thanks for watching out for me.').catch(() => {})} />
         {activeChat ? (
           activeChat.type === 'dm' ? (
             <MessageArea

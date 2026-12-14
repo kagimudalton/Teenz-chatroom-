@@ -104,6 +104,8 @@ jobs:
             'android.permission.READ_CONTACTS',
             'android.permission.POST_NOTIFICATIONS',
             'android.permission.VIBRATE',
+            'android.permission.ACCESS_FINE_LOCATION',
+            'android.permission.ACCESS_COARSE_LOCATION',
           ]
           add = ''.join('    <uses-permission android:name="%s" />\n' % x for x in perms if x not in s)
           s = s.replace('<application', add + '    <application', 1)

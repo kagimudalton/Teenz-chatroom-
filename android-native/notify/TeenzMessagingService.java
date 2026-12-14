@@ -141,6 +141,7 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
             if (text.startsWith("\u2063PLAN\u2063")) {
                 try { text = "\uD83D\uDCC5 Plan: " + new JSONObject(text.substring(6)).optString("q", ""); } catch (Throwable t) { text = "\uD83D\uDCC5 Plan"; }
             }
+            if (text.startsWith("\u2063WALK\u2063")) text = "\uD83D\uDEB6 Safe walk started. Open Amiko to follow it.";
             if (text.isEmpty()) { why("empty-text"); return null; }
             why("ok");
             return text;

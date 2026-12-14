@@ -8,6 +8,45 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Lets the app hand this phone's chat key to the notification service (kept in Android's secure keystore). */
 @CapacitorPlugin(name = "NotifyKeys")
 public class NotifyKeysPlugin extends Plugin {
+    private static volatile NotifyKeysPlugin current;
+
+    @Override public void load() { current = this; }
+
+    /** called by the walk service for every new position: handed to the app, which saves it for the person following */
+    public static void deliverWalk(double lat, double lng, int acc, long at) {
+        try {
+            NotifyKeysPlugin p = current;
+            if (p == null) return;
+            com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+            o.put("lat", lat);
+            o.put("lng", lng);
+            o.put("acc", acc);
+            o.put("at", at);
+            p.notifyListeners("walkLocation", o, true);
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    /** start keeping track of the position while the app is in the background (shows a notification) */
+    @PluginMethod
+    public void startWalkService(PluginCall call) {
+        try {
+            android.content.Intent i = new android.content.Intent(getContext(), WalkLocationService.class);
+            i.putExtra("who", call.getString("who", "your friend"));
+            if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i); else getContext().startService(i);
+            call.resolve();
+        } catch (Throwable t) { call.reject("walk-service-failed"); }
+    }
+
+    @PluginMethod
+    public void stopWalkService(PluginCall call) {
+        try {
+            android.content.Intent i = new android.content.Intent(getContext(), WalkLocationService.class);
+            i.setAction("STOP");
+            getContext().startService(i);
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
     @PluginMethod
     public void setKeys(PluginCall call) {
         try {
