@@ -41,6 +41,16 @@ public class NotifyKeysPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** why the last message notification could (or could not) show its real text */
+    @PluginMethod
+    public void lastUnlock(PluginCall call) {
+        com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+        try {
+            r.put("reason", getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE).getString("unlock_fail", ""));
+        } catch (Throwable t) { r.put("reason", ""); }
+        call.resolve(r);
+    }
+
     /** wake the phone at a set time (reminder or time capsule), even when the app is closed */
     @PluginMethod
     public void scheduleAlarm(PluginCall call) {

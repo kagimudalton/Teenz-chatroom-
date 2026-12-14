@@ -13,6 +13,7 @@ import OfflineBanner from '../components/ui/OfflineBanner.jsx'
 import toast from 'react-hot-toast'
 import { previewText } from '../utils/plan.js'
 import { getSeen, allSeen } from '../utils/seenStories.js'
+import StoryViewer from '../components/stories/StoryViewer.jsx'
 import { vibeOf } from '../utils/vibe.js'
 import StoriesBar from '../components/stories/StoriesBar.jsx'
 import NewChatModal from '../components/chat/NewChatModal.jsx'
@@ -36,7 +37,7 @@ import { isUnlockedThisSession, markUnlockedThisSession, verifyPin, lockChat, un
 import LockScreen from '../components/auth/LockScreen.jsx'
 import ProfilePhotoViewer from '../components/ui/ProfilePhotoViewer.jsx'
 import { useStories } from '../hooks/useStories.js'
-import { scheduleNativeAlarm } from '../services/nativeNotify.js'
+import { scheduleNativeAlarm, rememberPeersOf } from '../services/nativeNotify.js'
 import { useReminders } from '../hooks/useReminders.js'
 import { useScheduledSender } from '../hooks/useScheduledSender.js'
 import { getActiveHoliday, isHolidayThemeEnabled, setHolidayThemeEnabled } from '../services/holidayService.js'
@@ -67,11 +68,15 @@ const ChatPage = () => {
   const { storiesByUser } = useStories()
   const [seenTick, setSeenTick] = useState(0)
   useEffect(() => { const h = () => setSeenTick((n) => n + 1); window.addEventListener('teenz-story-seen', h); return () => window.removeEventListener('teenz-story-seen', h) }, [])
+  const [statusGroup, setStatusGroup] = useState(null)
+  const openStatusOf = (uid) => { const g = storiesByUser.find((x) => x.user?.uid === uid); if (g) setStatusGroup(g) }
   const storyOwnerIds = new Set(storiesByUser.map((g) => g.user?.uid))
   const seenSet = getSeen(user?.uid)
   void seenTick
   const unseenOwnerIds = new Set(storiesByUser.filter((g) => g.user?.uid !== user?.uid && !allSeen(seenSet, g.stories)).map((g) => g.user?.uid))
   const { conversations, loading: convsLoading } = useConversations()
+  // phone app: let Android learn everyone's chat keys, so closed-app alerts can show the real message
+  useEffect(() => { rememberPeersOf((conversations || []).map((c) => c.otherUser?.uid)) }, [conversations])
   const { groups, loading: groupsLoading } = useGroups()
   const callHook = useCall()
   // a time capsule sent to me: the phone wakes up when it opens (it never shows the message text)
@@ -317,6 +322,7 @@ const ChatPage = () => {
         </div>
       )}
 
+      {statusGroup && <StoryViewer storyGroup={statusGroup} currentUserId={user.uid} onClose={() => setStatusGroup(null)} />}
       {fullscreenAvatar && (
         <ProfilePhotoViewer url={hdUrl(fullscreenAvatar.url)} name={fullscreenAvatar.name} subtitle="Group photo" onClose={() => setFullscreenAvatar(null)} />
       )}
@@ -431,9 +437,9 @@ const ChatPage = () => {
         {sidebarTab === 'all' && !search && visibleChats.filter(c => c.type !== 'group').length >= 2 && (
           <div className="orbs" aria-label="Recent people">
             {visibleChats.filter(c => c.type !== 'group').slice(0, 10).map(({ type, data }) => (
-              <button key={data.id} type="button" className="orb" style={{ '--vibe': vibeOf(data.otherUser?.uid) }}
-                onClick={() => { setActiveChat({ type, data }); setSidebarOpen(false) }}>
-                <span className="orb-ring"><UserAvatar user={data.otherUser} size={50} /></span>
+              <button key={data.id} type="button" className="orb"
+                onClick={() => { if (storyOwnerIds.has(data.otherUser?.uid)) openStatusOf(data.otherUser?.uid); else { setActiveChat({ type, data }); setSidebarOpen(false) } }}>
+                <span className={`orb-ring ${storyOwnerIds.has(data.otherUser?.uid) ? (unseenOwnerIds.has(data.otherUser?.uid) ? 'ring-live' : 'ring-seen') : 'ring-none'}`}><UserAvatar user={data.otherUser} size={50} /></span>
                 <PresenceDot uid={data.otherUser?.uid} />
                 <span className="orb-name">{(data.otherUser ? nameOf(data.otherUser) : '').split(' ')[0]}</span>
               </button>
@@ -471,12 +477,14 @@ const ChatPage = () => {
                   {type === 'group' ? (
                     data.photoURL
                       ? <img src={data.photoURL} style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setFullscreenAvatar({ url: data.photoURL, type: 'image', name: data.name }) }} />
-                      : <div style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', background: 'var(--accent-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', flexShrink: 0 }}>👥</div>
+                      : <div style={{ width: 46, height: 46, minWidth: 46, minHeight: 46, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent-purple),#5ad0ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', flexShrink: 0 }}>{data.name?.match(/\p{Extended_Pictographic}/u)?.[0] || '👥'}</div>
                   ) : (
                     <>
-                      <div className={storyOwnerIds.has(data.otherUser?.uid) ? (unseenOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring story-ring-seen') : 'story-ring-none'}>
-                        <UserAvatar user={data.otherUser} size={46} showViewer={true} />
+                      <div className={storyOwnerIds.has(data.otherUser?.uid) ? (unseenOwnerIds.has(data.otherUser?.uid) ? 'story-ring' : 'story-ring story-ring-seen') : 'story-ring-none'}
+                        onClick={storyOwnerIds.has(data.otherUser?.uid) ? (e) => { e.stopPropagation(); openStatusOf(data.otherUser?.uid) } : undefined}>
+                        <UserAvatar user={data.otherUser} size={46} showViewer={!storyOwnerIds.has(data.otherUser?.uid)} />
                       </div>
+                      {unseenOwnerIds.has(data.otherUser?.uid) && <span className="status-badge" title="New status" />}
                       <PresenceDot uid={data.otherUser?.uid} />
                     </>
                   )}

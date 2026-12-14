@@ -140,6 +140,7 @@ export default async function handler(req, res) {
       targets = [b.toUid]
       body = preview(b.kind, b.text)
       Object.assign(data, { conversationId: b.conversationId, fromUid: senderUid })
+      if (/^https:\/\//.test(sender.photoURL || '')) data.photo = sender.photoURL
     }
 
     let sent = 0

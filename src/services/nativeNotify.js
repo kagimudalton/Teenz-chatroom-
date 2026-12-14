@@ -1,4 +1,4 @@
-import { doc, setDoc } from 'firebase/firestore'
+import { doc, setDoc, collection, getDocs } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { isNativeApp, getNativePlugin } from '../utils/platform.js'
 import { exportForNative, setPeerKeyHook } from './e2eeService.js'
@@ -70,4 +70,26 @@ export const ensureAlarmPermissions = async () => {
 /** the id of a call declined from the notification while the app was closed (or '') */
 export const takeDeclinedCall = async () => {
   try { const r = await getNativePlugin('NotifyKeys')?.takeDeclinedCall?.(); return r?.callId || '' } catch { return '' }
+}
+
+export const lastUnlock = async () => {
+  try { const r = await getNativePlugin('NotifyKeys')?.lastUnlock?.(); return r?.reason || '' } catch { return '' }
+}
+
+/** Phone app: hand Android the chat keys of everyone I talk to, so message alerts can show the real text even before I open that chat. */
+const warmed = new Set()
+export const rememberPeersOf = async (uids) => {
+  const P = getNativePlugin('NotifyKeys')
+  if (!isNativeApp() || !P?.rememberPeer) return
+  for (const peer of uids || []) {
+    if (!peer || warmed.has(peer)) continue
+    warmed.add(peer)
+    try {
+      const snap = await getDocs(collection(db, 'users', peer, 'devices'))
+      for (const d of snap.docs) {
+        const k = d.data().publicKey
+        if (k?.x && k?.y) await P.rememberPeer({ uid: peer, deviceId: d.id, x: k.x, y: k.y }).catch(() => {})
+      }
+    } catch { warmed.delete(peer) /* try again next time */ }
+  }
 }

@@ -5,7 +5,7 @@ import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { isNativeApp, getNativePlugin } from '../../utils/platform.js'
 import { apiBase, setApiBase, DEFAULT_API } from '../../utils/apiBase.js'
 import { registerPush, sendTestPush, lastPushProblem } from '../../services/pushService.js'
-import { alarmPermissions, openAlarmSettings } from '../../services/nativeNotify.js'
+import { alarmPermissions, openAlarmSettings, lastUnlock } from '../../services/nativeNotify.js'
 
 const withTimeout = (p, ms, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label || 'timed out')), ms))])
 
@@ -79,6 +79,15 @@ const NotificationDoctor = ({ onClose }) => {
 
       // 6 earlier failures
       const last = lastPushProblem()
+      try {
+        const why = await lastUnlock()
+        if (why) {
+          const [reason, at] = why.split(' @')
+          const when = at ? new Date(+at).toLocaleString() : ''
+          if (reason === 'ok') ok('Message text in alerts', `The last alert (${when}) showed the real message.`)
+          else warn('Message text in alerts', `The last alert (${when}) showed no message text. Reason: ${reason}`)
+        }
+      } catch { /* old build */ }
       if (last) warn('Last message alert', `The last alert for a message you sent failed ${new Date(last.at).toLocaleString()}: ${last.msg}`)
 
       // 7 battery

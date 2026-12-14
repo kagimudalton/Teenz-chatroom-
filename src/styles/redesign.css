@@ -425,3 +425,58 @@ body { background: var(--bg); background-attachment: scroll; -webkit-tap-highlig
 .story-frame{position:relative;display:flex;max-width:100%;max-height:100%}
 .story-frame .story-media{width:auto;height:auto;max-width:100vw;max-height:calc(100dvh - 130px);object-fit:contain;display:block}
 .sc-frame img,.sc-frame video{width:auto;height:auto;max-width:100vw;max-height:calc(100dvh - 300px)}
+
+/* ============================================================
+   Status rings that mean something + one design for every screen
+   ============================================================ */
+.orb .orb-ring{padding:3px;box-shadow:none;animation:none}
+.orb .orb-ring.ring-live{background:linear-gradient(135deg,#6C4DFF,#00E5FF);box-shadow:0 0 16px rgba(108,77,255,.55)}
+.orb .orb-ring.ring-seen{background:rgba(var(--ink),.28)}
+.orb .orb-ring.ring-none{background:transparent}
+.conv-item .story-ring{padding:3px}
+.conv-item .story-ring:not(.story-ring-seen){box-shadow:0 0 14px rgba(108,77,255,.5)}
+.conv-item .story-ring[onclick],.conv-item .story-ring{cursor:pointer}
+.conv-avatar-wrap{position:relative}
+.status-badge{position:absolute;top:-1px;right:-1px;width:15px;height:15px;border-radius:50%;background:linear-gradient(135deg,#6C4DFF,#00E5FF);border:2px solid var(--bg);z-index:2}
+.status-badge::after{content:'';position:absolute;inset:3px;border-radius:50%;background:#fff}
+
+/* surfaces */
+.security-settings,.set-card,.settings-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;margin:10px 0}
+.security-settings h3,.set-card h3{font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin:0 0 10px}
+
+/* inputs */
+.modal-card input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),
+.modal-card textarea,.modal-card select,
+.security-settings input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+.security-settings textarea,.security-settings select,
+.profile-content input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+.profile-content textarea,.profile-content select{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;color:var(--text-primary);font:inherit;box-sizing:border-box;outline:none}
+.modal-card input:focus,.modal-card textarea:focus,.security-settings input:focus,.security-settings textarea:focus,.profile-content input:focus,.profile-content textarea:focus{border-color:var(--accent-purple);box-shadow:0 0 0 3px rgba(108,77,255,.18)}
+::placeholder{color:var(--text-muted)}
+
+/* buttons: one primary, one quiet */
+.auth-submit-btn,.add-account-btn,.plan-lock{background:var(--accent-purple)!important;color:var(--accent-on)!important;border:0!important;border-radius:14px!important;font-weight:700;padding:13px 16px;box-shadow:none!important}
+.auth-submit-btn:active,.add-account-btn:active{filter:brightness(.92)}
+.set-chip-btn{background:var(--surface);border:1px solid var(--border);color:var(--text-primary);border-radius:999px;padding:8px 14px;font-weight:600}
+.set-chip-btn.active{background:var(--accent-purple);border-color:transparent;color:var(--accent-on)}
+
+/* sheets: bottom sheets on phones, centred cards on big screens */
+.modal-card{border-radius:22px;border:1px solid var(--border);background:var(--panel);box-shadow:var(--shadow-float)}
+.modal-header{padding:16px 18px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);z-index:2}
+.modal-header h2{font-size:1.05rem;font-weight:800;letter-spacing:-.01em}
+.modal-close{width:34px;height:34px;border-radius:50%;background:var(--surface);color:var(--text-secondary);display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:1rem}
+@media (max-width:768px){
+  .modal-overlay{align-items:flex-end;padding:0}
+  .modal-card{max-width:none;width:100%;max-height:92dvh;overflow-y:auto;border-radius:24px 24px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0);animation:sheetUp .22s ease}
+  .modal-card::before{content:'';display:block;width:38px;height:4px;border-radius:4px;background:rgba(var(--ink),.22);margin:8px auto 0}
+}
+@keyframes sheetUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+
+/* lists and rows */
+.conv-item{border-radius:16px}
+.header-dropdown{background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-float);overflow:hidden}
+.header-dropdown button{padding:12px 16px}
+.media-menu{background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-float)}
+.msg-search-bar,.stories-bar{background:var(--panel)}
+.blocked-banner{background:var(--surface);border-top:1px solid var(--border);color:var(--text-secondary);padding:14px;text-align:center}

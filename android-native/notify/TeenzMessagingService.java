@@ -109,20 +109,25 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
     }
 
     /** the real text, or null if this phone cannot open it (then the generic text is shown) */
+    private void why(String r) {
+        try { getSharedPreferences("teenz_notify", MODE_PRIVATE).edit().putString("unlock_fail", r + " @" + System.currentTimeMillis()).apply(); } catch (Throwable t) { /* ignore */ }
+    }
+
     private String unlock(Map<String, String> data) {
         try {
+            if (data.get("enc") == null) { why("no-enc: the sender's app sent no locked text"); return null; }
             NotifyStore st = new NotifyStore(this);
             NotifyStore.Me me = st.me();
-            if (me == null) return null;
+            if (me == null) { why("no-keys: this phone has no chat key stored, open the app once"); return null; }
             JSONObject enc = new JSONObject(data.get("enc"));
             String from = enc.getString("from");
             JSONObject mine = enc.getJSONObject("keys").optJSONObject(me.deviceId);
-            if (mine == null) return null;
+            if (mine == null) { why("not-for-this-phone: the message was locked for other devices only"); return null; }
             byte[] x, y;
             if (from.equals(me.deviceId)) { x = me.x; y = me.y; }
             else {
                 byte[][] pk = st.peer(data.get("senderId"), from);
-                if (pk == null) return null; // never seen this sender device in the app: do not trust a key sent by the server
+                if (pk == null) { why("unknown-sender-key: this phone has not stored the sender's key yet"); return null; } // never seen this sender device in the app: do not trust a key sent by the server
                 x = pk[0]; y = pk[1];
             }
             int std = Base64.NO_WRAP;
@@ -136,7 +141,36 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
             if (text.startsWith("\u2063PLAN\u2063")) {
                 try { text = "\uD83D\uDCC5 Plan: " + new JSONObject(text.substring(6)).optString("q", ""); } catch (Throwable t) { text = "\uD83D\uDCC5 Plan"; }
             }
-            return text.isEmpty() ? null : text;
+            if (text.isEmpty()) { why("empty-text"); return null; }
+            why("ok");
+            return text;
+        } catch (Throwable t) { why("error: " + t.getClass().getSimpleName()); return null; }
+    }
+
+    private static final Map<String, android.graphics.Bitmap> PICS = new HashMap<>();
+
+    /** the sender's profile picture as a small round image (a few seconds at most; nothing shown if it cannot be loaded) */
+    private android.graphics.Bitmap avatar(String url) {
+        try {
+            if (url == null || !url.startsWith("https://")) return null;
+            synchronized (PICS) { if (PICS.containsKey(url)) return PICS.get(url); }
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(3000);
+            c.setReadTimeout(3000);
+            android.graphics.Bitmap src = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
+            if (src == null) return null;
+            int n = 128;
+            int side = Math.min(src.getWidth(), src.getHeight());
+            android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(src, (src.getWidth() - side) / 2, (src.getHeight() - side) / 2, side, side);
+            sq = android.graphics.Bitmap.createScaledBitmap(sq, n, n, true);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(out);
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            cv.drawCircle(n / 2f, n / 2f, n / 2f, p);
+            p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN));
+            cv.drawBitmap(sq, 0, 0, p);
+            synchronized (PICS) { if (PICS.size() > 30) PICS.clear(); PICS.put(url, out); }
+            return out;
         } catch (Throwable t) { return null; }
     }
 
@@ -168,22 +202,30 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
         int id = Math.abs(convo.hashCode());
         PendingIntent pi = PendingIntent.getActivity(this, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+        androidx.core.app.Person me = new androidx.core.app.Person.Builder().setName("You").build();
+        android.graphics.Bitmap pic = avatar(data.get("photo"));
+        androidx.core.app.Person.Builder pb = new androidx.core.app.Person.Builder().setName(title);
+        if (pic != null) pb.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(pic));
+        androidx.core.app.Person them = pb.build();
+        NotificationCompat.MessagingStyle style = new NotificationCompat.MessagingStyle(me);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < lines.size(); i++) style.addMessage(lines.get(i), now - (lines.size() - i) * 1000L, them);
+
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, "messages")
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle(lines.size() > 1 ? title + " (" + lines.size() + " new)" : title)
+                .setColor(0xFF6C4DFF)
+                .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(style)
+                .setNumber(lines.size())
+                .setWhen(now)
+                .setShowWhen(true)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setContentIntent(pi);
-        if (lines.size() > 1) {
-            NotificationCompat.InboxStyle in = new NotificationCompat.InboxStyle();
-            for (String l : lines) in.addLine(l);
-            b.setStyle(in);
-        } else {
-            b.setStyle(new NotificationCompat.BigTextStyle().bigText(body));
-        }
+        if (pic != null) b.setLargeIcon(pic);
         nm.notify(id, b.build());
     }
 }
