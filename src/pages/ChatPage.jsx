@@ -32,6 +32,7 @@ import UserAvatar from '../components/ui/UserAvatar.jsx'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
 import Tour from '../components/ui/Tour.jsx'
 import GetAppCard from '../components/ui/GetAppCard.jsx'
+import { isRowShown } from '../services/rowPrefs.js'
 import AmikoAI from '../components/chat/AmikoAI.jsx'
 import AmikoHub from '../components/chat/AmikoHub.jsx'
 import { checkAnnouncer } from '../services/announceService.js'
@@ -122,6 +123,12 @@ const ChatPage = () => {
   const [showAI, setShowAI] = useState(false)
   const [showHub, setShowHub] = useState(false)
   const [isDev, setIsDev] = useState(false)
+  const [rows, setRows] = useState({ hub: isRowShown('hub'), lyra: isRowShown('lyra') })
+  useEffect(() => {
+    const f = () => setRows({ hub: isRowShown('hub'), lyra: isRowShown('lyra') })
+    window.addEventListener('amiko:rows', f)
+    return () => window.removeEventListener('amiko:rows', f)
+  }, [])
   useEffect(() => { checkAnnouncer().then((r) => setIsDev(!!r?.admin)).catch(() => {}) }, [user?.uid])
   const [showProfile, setShowProfile] = useState(false)
   const [showCallModal, setShowCallModal] = useState(false)
@@ -496,7 +503,7 @@ const ChatPage = () => {
         )}
 
         <div className="conv-list">
-          {isDev && sidebarTab === 'all' && !search && (
+          {isDev && rows.hub && sidebarTab === 'all' && !search && (
             <button type="button" className="conv-item ai-row hub-row" onClick={() => setShowHub(true)}>
               <div className="conv-avatar-wrap"><span className="ai-orb hub-orb">A</span></div>
               <div className="conv-info">
@@ -505,7 +512,7 @@ const ChatPage = () => {
               </div>
             </button>
           )}
-          {sidebarTab === 'all' && !search && (
+          {rows.lyra && sidebarTab === 'all' && !search && (
             <button type="button" className="conv-item ai-row" onClick={() => setShowAI(true)}>
               <div className="conv-avatar-wrap"><span className="ai-orb">✨</span></div>
               <div className="conv-info">

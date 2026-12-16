@@ -33,7 +33,7 @@ export const withDays = (list, render) => {
   return out
 }
 
-const ChatShell = ({ avatar, title, status, onBack, actions, children, footer, scrollRef, className = '' }) => (
+const ChatShell = ({ avatar, title, status, onBack, actions, children, footer, overlay, scrollRef, className = '' }) => (
   <div className={`chat-shell message-area ${className}`} onClick={(e) => e.stopPropagation()}>
     <div className="msg-header">
       <button type="button" className="hb hb-back" onClick={onBack} aria-label="Back"><Ico name="back" size={26} /></button>
@@ -51,6 +51,7 @@ const ChatShell = ({ avatar, title, status, onBack, actions, children, footer, s
       <div ref={scrollRef} />
     </div>
     {footer}
+    {overlay}
   </div>
 )
 

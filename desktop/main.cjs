@@ -1,6 +1,6 @@
 // Amiko for Windows. The whole web app is bundled inside this program (app/ folder) and served
 // to itself on a private local address, so it is a real installed app, not a website shortcut.
-const { app, BrowserWindow, shell, session, desktopCapturer, Menu } = require('electron')
+const { app, BrowserWindow, shell, session, desktopCapturer, Menu, ipcMain } = require('electron')
 const path = require('path')
 const http = require('http')
 const fs = require('fs')
@@ -41,6 +41,10 @@ const createWindow = (port) => {
     return { action: 'deny' }
   })
 }
+
+ipcMain.handle('open-external', (_e, url) => { if (/^https:\/\//.test(String(url))) { shell.openExternal(url); return true } return false })
+
+ipcMain.handle('focus-window', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } return true })
 
 app.whenReady().then(async () => {
   if (!app.requestSingleInstanceLock()) return app.quit()

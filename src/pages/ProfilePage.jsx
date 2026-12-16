@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { getNetNotice, setNetNotice, getNotifyPreview, setNotifyPreview } from '../services/nativeNotify.js'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
+import { isRowShown, setRowShown } from '../services/rowPrefs.js'
 import { checkAnnouncer } from '../services/announceService.js'
 import { getGlass, saveGlass, TEXT_SCALES, getTextScale, saveTextScale, getAnim, saveAnim } from '../services/themeService.js'
 import { registerUsername, releaseUsername, lookupUserByUsername } from '../services/contactsService.js'
@@ -45,6 +46,8 @@ const ProfilePage = ({ onClose }) => {
   const [showTheme, setShowTheme] = useState(false)
   const [page, setPage] = useState(null)
   const [dev, setDev] = useState(false)
+  const [showLyra, setShowLyra] = useState(isRowShown('lyra'))
+  const [showHub, setShowHub] = useState(isRowShown('hub'))
   const [preview, setPreviewState] = useState(getNotifyPreview())
   const [glass, setGlassState] = useState(getGlass())
   const [scale, setScaleState] = useState(getTextScale())
@@ -217,6 +220,10 @@ const ProfilePage = ({ onClose }) => {
         </Card>
         <Card title="Motion" hint="How much the app moves. Off stops all animation.">
           <Chips value={anim} onPick={(v) => { setAnimState(v); saveAnim(v) }} items={[['full', 'Full'], ['calm', 'Calm'], ['off', 'Off']]} />
+        </Card>
+        <Card title="Chat list" hint="Choose which built-in chats appear at the top of your chats.">
+          <Toggle label="Lyra (AI helper)" checked={showLyra} onChange={(v) => { setShowLyra(v); setRowShown('lyra', v) }} />
+          {dev && <Toggle label="Amiko Hub (developer)" checked={showHub} onChange={(v) => { setShowHub(v); setRowShown('hub', v) }} />}
         </Card>
         <Card title="Greetings">
           <Toggle label="Daily greeting" sub="Holidays, weekends, new week and month" checked={isGreetingEnabled()} onChange={(v) => setGreetingEnabled(v)} />

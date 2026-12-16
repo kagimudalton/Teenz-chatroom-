@@ -11,6 +11,7 @@ service cloud.firestore {
       allow list, write: if false;
     }
     match /aiUsage/{id} { allow read, write: if false; }
+    match /desktopLogins/{id} { allow read, write: if false; }
     match /users/{uid} {
       // get by uid only: nobody can list/browse the user directory
       allow get: if request.auth != null;
