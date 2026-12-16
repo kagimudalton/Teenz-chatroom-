@@ -68,7 +68,7 @@ const AmikoHub = ({ onClose }) => {
         if (!arg) say({ from: 'hub', text: `Add your text, like: ${c} Server update tonight at 9` })
         else { const n = (await checkAnnouncer()).users; const mode = c === 'status' ? 'status' : 'message'; setPending({ fn: async () => { await sendAnnouncement({ text: arg.slice(0, 1000), mode }); return mode === 'status' ? '✅ Posted as an Amiko Team status.' : '✅ Sent to everyone as Amiko Team.' } }); say({ from: 'hub', text: `Ready to ${mode === 'status' ? 'post this as a status' : `send this to ${n} people`}:\n\n“${arg.slice(0, 300)}”\n\nType yes to send, anything else to cancel.` }) }
       } else if (c === 'rooms') {
-        const snap = await getDocs(query(collection(db, 'groups'), where('creatorId', '==', 'teenz')))
+        const snap = await getDocs(query(collection(db, 'groups'), where('creatorId', '==', 'teenz'), where('isPublic', '==', true)))
         const rooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
         say(rooms.length ? { from: 'hub', text: 'Public rooms. Tap one to set its picture:', rooms } : { from: 'hub', text: 'No public rooms found.' })
       } else if (c === 'health') {
@@ -82,6 +82,30 @@ const AmikoHub = ({ onClose }) => {
           [turn, 'Calls relay (TURN)', turn ? 'in this build' : 'missing in this build'],
           [true, `Build ${CURRENT_BUILD}`, ''],
         ] })
+      } else if (c === 'stats') {
+        const r = await adminStats(); const n = (v) => (v == null ? 'n/a' : v)
+        say({ from: 'hub', stats: [['👥', 'People', n(r.users)], ['🟢', 'Online now', n(r.online)], ['🆕', 'Joined today', n(r.newToday)], ['📅', 'This week', n(r.newWeek)], ['💬', 'Messages 24h', n(r.messages24h)], ['⭕', 'Statuses 24h', n(r.statuses24h)], ['✨', 'Lyra today', n(r.aiToday)], ['🚩', 'Open reports', n(r.pendingReports)], ['🚫', 'Banned', n(r.banned)]], note: r.messages24hErr ? `Messages count needs setup: ${r.messages24hErr}` : '' })
+      } else if (c === 'reports') {
+        const { items } = await adminReports()
+        say(items.length ? { from: 'hub', text: `🚩 ${items.length} open report${items.length > 1 ? 's' : ''}:`, reports: items } : { from: 'hub', text: '🎉 No open reports.' })
+      } else if (c === 'find') {
+        if (!arg) say({ from: 'hub', text: 'Usage: find <username or email>' })
+        else { const r = await adminFind(arg); say({ from: 'hub', text: `👤 ${r.user.username}\nJoined: ${ago(r.user.createdAt)}\nLast seen: ${ago(r.user.lastSeen)}\n${r.banned ? '🚫 Banned' : r.mutedUntil > Date.now() ? `🔇 Muted until ${new Date(r.mutedUntil).toLocaleString()}` : '✅ In good standing'}` }) }
+      } else if (c === 'ban' || c === 'mute') {
+        const last = rest[rest.length - 1] || ''
+        const hasHours = c === 'mute' && /^\d+$/.test(last)
+        const hours = hasHours ? Number(last) : 24
+        const name = c === 'ban' ? rest[0] : (hasHours ? rest.slice(0, -1).join(' ') : arg)
+        const reason = c === 'ban' ? rest.slice(1).join(' ') : ''
+        if (!name) say({ from: 'hub', text: c === 'ban' ? 'Usage: ban <username> [reason]' : 'Usage: mute <username> [hours]' })
+        else {
+          const r = await adminFind(name)
+          setPending({ fn: async () => { if (c === 'ban') await adminBan(null, reason, r.user.uid); else await adminMute(null, hours, r.user.uid); return c === 'ban' ? `🚫 ${r.user.username} is banned and signed out.` : `🔇 ${r.user.username} is muted for ${hours}h.` } })
+          say({ from: 'hub', text: c === 'ban' ? `Ban ${r.user.username}? They will be signed out and can't log in.${reason ? `\nReason: ${reason}` : ''}\n\nType yes to confirm.` : `Mute ${r.user.username} for ${hours}h? They can read but not send messages.\n\nType yes to confirm.` })
+        }
+      } else if (c === 'unban' || c === 'unmute') {
+        if (!arg) say({ from: 'hub', text: `Usage: ${c} <username>` })
+        else { const r = await adminFind(arg); if (c === 'unban') await adminUnban(null, r.user.uid); else await adminUnmute(null, r.user.uid); say({ from: 'hub', text: `✅ ${r.user.username} is ${c === 'unban' ? 'unbanned' : 'unmuted'}.` }) }
       } else say({ from: 'hub', text: "I don't know that one. Type help to see what I can do." })
     } catch (e) { say({ from: 'hub', text: `❌ ${e.message}` }) } finally { setBusy(false) }
   }
