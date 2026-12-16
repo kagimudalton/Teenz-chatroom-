@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { markSeen } from '../../utils/seenStories.js'
-import { recordStoryView, getStoryViewers } from '../../services/storiesService.js'
+import { recordStoryView, getStoryViewers, subscribeViewCount, setStoryLike, subscribeMyLike, reshareStory } from '../../services/storiesService.js'
 import { getOrCreateConversation, sendTextMessage } from '../../services/chatService.js'
 import { formatStoryExpiry } from '../../utils/helpers.js'
 import StoryOverlays from './StoryOverlays.jsx'
@@ -19,12 +19,35 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
   const [paused, setPaused] = useState(false)
   const [viewers, setViewers] = useState(null)
   const [showViewers, setShowViewers] = useState(false)
+  const [counts, setCounts] = useState({ views: 0, likes: 0 })
+  const viewCount = counts.views
+  const [liked, setLiked] = useState(false)
+  const [resharing, setResharing] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
   const progressRef = useRef(null)
   const videoRef = useRef(null)
   const currentStory = stories[currentIndex]
   const isOwner = currentUserId === storyUser.uid
+
+  useEffect(() => {
+    if (!isOwner || !currentStory) return
+    setCounts({ views: 0, likes: 0 })
+    return subscribeViewCount(currentStory.storyId, setCounts)
+  }, [isOwner, currentStory?.storyId])
+
+  useEffect(() => {
+    if (isOwner || !currentStory) return
+    setLiked(false)
+    return subscribeMyLike(currentStory.storyId, currentUserId, setLiked)
+  }, [isOwner, currentStory?.storyId])
+
+  const toggleLike = () => { const v = !liked; setLiked(v); setStoryLike(currentStory.storyId, currentUserId, v).catch(() => setLiked(!v)) }
+  const doReshare = async () => {
+    if (resharing) return
+    setResharing(true)
+    try { await reshareStory(currentUserId, currentStory, nameOf(storyUser)); toast.success('Added to your status ↻') } catch (e) { toast.error(e.message) } finally { setResharing(false) }
+  }
 
   useEffect(() => {
     if (!currentStory) return
@@ -113,11 +136,11 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
           <UserAvatar user={storyUser} size={36} />
           <div>
             <span className="story-username">{nameOf(storyUser)}</span>
-            <span className="story-expiry">{formatStoryExpiry(currentStory.expiresAt)}</span>
+            <span className="story-expiry">{formatStoryExpiry(currentStory.expiresAt)}{currentStory.resharedFrom ? ` · ↻ from ${currentStory.resharedFrom.name || 'someone'}` : ''}</span>
           </div>
         </div>
         <div className="story-header-actions">
-          {isOwner && <button className="viewers-btn" onClick={handleViewers}>👁️ {currentStory.viewerCount || 0}</button>}
+          {isOwner && <button className="viewers-btn" onClick={handleViewers}>👁️ {viewCount}{counts.likes > 0 ? `  ❤️ ${counts.likes}` : ''}</button>}
           <button className="story-close-btn" onClick={(e) => { e.stopPropagation(); onClose() }}>✕</button>
         </div>
       </div>
@@ -178,13 +201,15 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
             maxLength={300}
           />
           <button type="submit" className="story-reply-send-btn" disabled={!replyText.trim() || sendingReply}>➤</button>
+          <button type="button" className={`story-act ${liked ? 'on' : ''}`} aria-label="Like" onClick={toggleLike}>{liked ? '❤️' : '🤍'}</button>
+          {currentStory.allowReshare && <button type="button" className="story-act" aria-label="Reshare" disabled={resharing} onClick={doReshare}>↻</button>}
         </form>
       )}
 
       {showViewers && (
         <div className="viewers-panel" onClick={e => e.stopPropagation()}>
           <div className="viewers-panel-header">
-            <h3>Viewers ({viewers?.length ?? '…'})</h3>
+            <h3>Viewers ({viewers?.length ?? viewCount})</h3>
             <button onClick={() => { setShowViewers(false); setPaused(false) }}>✕</button>
           </div>
           <div className="viewers-list">
@@ -193,7 +218,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
             {viewers?.map((v) => (
               <div key={v.uid} className="viewer-item">
                 <UserAvatar user={v} size={36} />
-                <span>{v.username}</span>
+                <span>{v.username}</span>{v.liked && <i className="viewer-like">❤️</i>}
               </div>
             ))}
           </div>

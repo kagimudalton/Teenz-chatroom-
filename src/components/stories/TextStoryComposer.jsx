@@ -17,6 +17,7 @@ const TextStoryComposer = ({ userId, onClose, onPosted }) => {
   const [posting, setPosting] = useState(false)
   const [musicFile, setMusicFile] = useState(null)
   const [uploadingMusic, setUploadingMusic] = useState(false)
+  const [allowReshare, setAllowReshare] = useState(false)
 
   const handlePost = async () => {
     if (!text.trim()) return
@@ -28,7 +29,7 @@ const TextStoryComposer = ({ userId, onClose, onPosted }) => {
         musicURL = await uploadMusicForStory(musicFile)
         setUploadingMusic(false)
       }
-      await postTextStory(userId, text, background.key, musicURL)
+      await postTextStory(userId, text, background.key, musicURL, allowReshare)
       toast.success('Status posted! 🔥')
       onPosted()
     } catch (err) {
@@ -80,6 +81,8 @@ const TextStoryComposer = ({ userId, onClose, onPosted }) => {
           >✕</button>
         )}
       </label>
+
+      <label className="story-reshare-opt"><input type="checkbox" checked={allowReshare} onChange={(e) => setAllowReshare(e.target.checked)} /> <span>Let people reshare this status</span></label>
 
       <button className="text-story-post-btn" onClick={handlePost} disabled={!text.trim() || posting}>
         {uploadingMusic ? 'Uploading song…' : posting ? 'Posting…' : 'Post status'}

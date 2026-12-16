@@ -585,3 +585,12 @@ button:active:not(:disabled){transform:scale(.97)}
 :root[data-anim="calm"] .conv-item,:root[data-anim="calm"] .msg-row:last-child .msg-bubble{animation:none}
 :root[data-anim="off"] *,:root[data-anim="off"] *::before,:root[data-anim="off"] *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* status likes + reshare */
+.story-reply-bar{align-items:center}
+.story-act{flex:0 0 auto;width:42px;height:42px;border-radius:50%;font-size:1.35rem;color:#fff;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;margin-left:8px}
+.story-act.on{background:rgba(255,77,109,.3);animation:popIn .25s ease}
+.viewer-like{margin-left:auto;font-style:normal}
+.viewer-item{align-items:center}
+.story-reshare-opt{display:flex;align-items:center;gap:10px;margin:10px 0 2px;color:inherit;font-size:.9rem}
+.story-reshare-opt input{width:20px;height:20px;accent-color:var(--accent-purple)}

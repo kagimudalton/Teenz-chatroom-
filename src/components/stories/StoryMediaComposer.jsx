@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import StoryOverlays from './StoryOverlays.jsx'
 
 const COLORS = ['#ffffff', '#111111', '#ff4d6d', '#ffd93d', '#2ee59d', '#3aa0ff', '#b79cff']
@@ -14,23 +14,28 @@ const StoryMediaComposer = ({ file, type, onPost, onCancel, busy }) => {
   const [color, setColor] = useState('#ffffff')
   const [size, setSize] = useState(7.5)
   const [caption, setCaption] = useState('')
+  const [allowReshare, setAllowReshare] = useState(false)
 
   const addText = () => {
     if (!draft.trim()) return
     setItems((a) => [...a, { str: draft.trim().slice(0, 80), x: 50, y: 45, color, size }])
     setSel(items.length); setDraft('')
   }
+  const vref = useRef(null)
+  const [mute, setMute] = useState(false)
+  const tryPlay = () => { const v = vref.current; if (!v) return; v.muted = mute; v.play().catch(() => { v.muted = true; setMute(true); v.play().catch(() => {}) }) }
   const styleSelected = (patch) => { if (sel != null) setItems((a) => a.map((o, i) => (i === sel ? { ...o, ...patch } : o))) }
 
   return (
     <div className="story-composer" onClick={(e) => e.stopPropagation()}>
       <div className="sc-top">
         <button type="button" onClick={onCancel} disabled={busy}>✕</button>
-        <button type="button" className="sc-post" disabled={busy} onClick={() => onPost(caption.trim(), items)}>{busy ? 'Posting…' : 'Post status ➤'}</button>
+        {type !== 'image' && <button type="button" onClick={() => { const v = vref.current; const m = !mute; setMute(m); if (v) { v.muted = m; v.play().catch(() => {}) } }}>{mute ? '🔇' : '🔊'}</button>}
+        <button type="button" className="sc-post" disabled={busy} onClick={() => onPost(caption.trim(), items, allowReshare)}>{busy ? 'Posting…' : 'Post status ➤'}</button>
       </div>
       <div className="sc-stage" onClick={() => setSel(null)}>
         <div className="sc-frame">
-          {type === 'image' ? <img src={url} alt="" /> : <video src={url} autoPlay loop muted playsInline />}
+          {type === 'image' ? <img src={url} alt="" /> : <video ref={vref} src={url} autoPlay loop muted={mute} playsInline onLoadedData={tryPlay} />}
           <StoryOverlays items={items} editable selected={sel} onSelect={setSel} onMove={(i, x, y) => setItems((a) => a.map((o, j) => (j === i ? { ...o, x, y } : o)))} onRemove={(i) => { setItems((a) => a.filter((_, j) => j !== i)); setSel(null) }} />
         </div>
       </div>
@@ -43,6 +48,7 @@ const StoryMediaComposer = ({ file, type, onPost, onCancel, busy }) => {
           {COLORS.map((c) => <button key={c} type="button" aria-label={c} className={`sc-dot ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => { setColor(c); styleSelected({ color: c }) }} />)}
           {SIZES.map((s) => <button key={s.l} type="button" className={`sc-size ${size === s.v ? 'on' : ''}`} onClick={() => { setSize(s.v); styleSelected({ size: s.v }) }}>{s.l}</button>)}
         </div>
+        <label className="story-reshare-opt"><input type="checkbox" checked={allowReshare} onChange={(e) => setAllowReshare(e.target.checked)} /> <span>Let people reshare this status</span></label>
         <input className="sc-caption" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add a caption…" maxLength={200} />
       </div>
     </div>

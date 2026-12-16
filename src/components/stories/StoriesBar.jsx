@@ -53,7 +53,7 @@ const StoriesBar = () => {
     setPendingStory({ file, type: file.type.startsWith('image') ? 'image' : 'video' })
   }
 
-  const postPending = async (caption, overlays) => {
+  const postPending = async (caption, overlays, allowReshare) => {
     const { file, type } = pendingStory
     setUploading(true)
     try {
@@ -64,7 +64,7 @@ const StoriesBar = () => {
           return
         }
       }
-      await uploadStory(user.uid, file, type, caption, null, overlays)
+      await uploadStory(user.uid, file, type, caption, null, overlays, allowReshare)
       toast.success('Story posted! 🔥')
       setPendingStory(null)
     } catch (err) {
