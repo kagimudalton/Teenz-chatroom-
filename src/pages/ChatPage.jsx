@@ -30,6 +30,11 @@ import InviteHandler from '../components/chat/InviteHandler.jsx'
 import WelcomeCard from '../components/chat/WelcomeCard.jsx'
 import UserAvatar from '../components/ui/UserAvatar.jsx'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
+import Tour from '../components/ui/Tour.jsx'
+import GetAppCard from '../components/ui/GetAppCard.jsx'
+import AmikoAI from '../components/chat/AmikoAI.jsx'
+import AmikoHub from '../components/chat/AmikoHub.jsx'
+import { checkAnnouncer } from '../services/announceService.js'
 import CallModal from '../components/calls/CallModal.jsx'
 import IncomingCallBanner from '../components/calls/IncomingCallBanner.jsx'
 import ProfilePage from './ProfilePage.jsx'
@@ -81,6 +86,7 @@ const ChatPage = () => {
   void seenTick
   const unseenOwnerIds = new Set(storiesByUser.filter((g) => g.user?.uid !== user?.uid && !allSeen(seenSet, g.stories)).map((g) => g.user?.uid))
   const connState = useConnection(user?.uid)
+  const kindLabel = (m) => ({ image: '📷 Photo', video: '🎬 Video', audio: '🎤 Voice note', voice: '🎤 Voice note', sticker: '🎭 Sticker', file: '📄 File', capsule: '🎁 Time capsule', gif: '🎞️ GIF' }[m.type] || `📎 ${m.type}`)
   const { conversations, loading: convsLoading } = useConversations()
   // phone app: let Android learn everyone's chat keys, so closed-app alerts can show the real message
   useEffect(() => { rememberPeersOf((conversations || []).map((c) => c.otherUser?.uid)) }, [conversations])
@@ -112,6 +118,11 @@ const ChatPage = () => {
   const [showCreateGroup, setShowCreateGroup] = useState(false)
   const [showRooms, setShowRooms] = useState(false)
   const [showThemePicker, setShowThemePicker] = useState(false)
+  const [showTour, setShowTour] = useState(false)
+  const [showAI, setShowAI] = useState(false)
+  const [showHub, setShowHub] = useState(false)
+  const [isDev, setIsDev] = useState(false)
+  useEffect(() => { checkAnnouncer().then((r) => setIsDev(!!r?.admin)).catch(() => {}) }, [user?.uid])
   const [showProfile, setShowProfile] = useState(false)
   const [showCallModal, setShowCallModal] = useState(false)
   const [callerUser, setCallerUser] = useState(null)
@@ -254,6 +265,15 @@ const ChatPage = () => {
     }
   }
 
+  // guided tour: replay from Settings, and offer it once to new users
+  useEffect(() => {
+    const open = () => { setMainTab('chats'); setSidebarOpen(true); setShowTour(true) }
+    window.addEventListener('amiko:tour', open)
+    let t
+    try { if (!localStorage.getItem('teenz_tour_done')) t = setTimeout(open, 2500) } catch { /* ignore */ }
+    return () => { window.removeEventListener('amiko:tour', open); clearTimeout(t) }
+  }, [])
+
   // Phone Back button: close whatever is on top, then go back a screen; at the top it minimises the app
   const backHandlerRef = useRef(null)
   backHandlerRef.current = () => {
@@ -265,6 +285,9 @@ const ChatPage = () => {
     if (menuOpen) { setMenuOpen(false); return true }
     if (searchOpen) { setSearch(''); setSearchOpen(false); return true }
     if (showProfile) { setShowProfile(false); return true }
+    if (showTour) { setShowTour(false); return true }
+    if (showAI) { setShowAI(false); return true }
+    if (showHub) { setShowHub(false); return true }
     if (showThemePicker) { setShowThemePicker(false); return true }
     if (showNewChat) { setShowNewChat(false); return true }
     if (showCreateGroup) { setShowCreateGroup(false); return true }
@@ -398,6 +421,10 @@ const ChatPage = () => {
       )}
 
       {showThemePicker && <ThemePicker onClose={() => setShowThemePicker(false)} />}
+      {showTour && <Tour onClose={() => setShowTour(false)} />}
+      {!showTour && <GetAppCard />}
+      {showAI && <AmikoAI onClose={() => setShowAI(false)} />}
+      {showHub && <AmikoHub onClose={() => setShowHub(false)} />}
       {showProfile && <ProfilePage onClose={() => setShowProfile(false)} />}
 
       <aside className={`chat-sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
@@ -425,6 +452,7 @@ const ChatPage = () => {
                 <button type="button" onClick={() => { setMenuOpen(false); setShowCreateGroup(true) }}><IconUsers size={20} /> New group</button>
                 <button type="button" onClick={() => { setMenuOpen(false); setShowNewChat(true) }}><IconUser size={20} /> Contacts</button>
                 <button type="button" onClick={() => { setMenuOpen(false); setShowRooms(true) }}><IconCompass size={20} /> Explore rooms &amp; people</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setShowAI(true) }}><span style={{ width: 20, textAlign: 'center' }}>✨</span> Lyra</button>
                 <button type="button" onClick={() => { setMenuOpen(false); setShowThemePicker(true) }}><IconPalette size={20} /> Appearance</button>
                 {activeHoliday && (
                   <button type="button" onClick={() => { const next = !showHolidayEffects; setShowHolidayEffects(next); setHolidayThemeEnabled(next); setMenuOpen(false) }}>
@@ -468,6 +496,27 @@ const ChatPage = () => {
         )}
 
         <div className="conv-list">
+          {isDev && sidebarTab === 'all' && !search && (
+            <button type="button" className="conv-item ai-row hub-row" onClick={() => setShowHub(true)}>
+              <div className="conv-avatar-wrap"><span className="ai-orb hub-orb">A</span></div>
+              <div className="conv-info">
+                <div className="conv-top"><span className="conv-name">Amiko Hub</span><span className="conv-time ai-tag">DEV</span></div>
+                <div className="conv-bottom"><span className="conv-last-msg">Announcements, users, rooms, health checks</span></div>
+              </div>
+            </button>
+          )}
+          {sidebarTab === 'all' && !search && (
+            <button type="button" className="conv-item ai-row" onClick={() => setShowAI(true)}>
+              <div className="conv-avatar-wrap"><span className="ai-orb">✨</span></div>
+              <div className="conv-info">
+                <div className="conv-top"><span className="conv-name">Lyra</span><span className="conv-time ai-tag">AI</span></div>
+                <div className="conv-bottom"><span className="conv-last-msg">Ask for ideas, replies, homework help…</span></div>
+              </div>
+            </button>
+          )}
+          {visibleChats.length === 0 && (convsLoading || groupsLoading) && (
+            [...Array(6)].map((_, i) => <div key={i} className="conv-skel"><i /><span><b /><b /></span></div>)
+          )}
           {visibleChats.length === 0 && !convsLoading && !groupsLoading ? (
             search ? <div className="conv-list-empty"><p>No chats match “{search}”</p></div> :
             sidebarTab === 'all' ? <WelcomeCard onRooms={() => setShowRooms(true)} onFind={() => setShowNewChat(true)} /> :
@@ -515,12 +564,12 @@ const ChatPage = () => {
                       {userProfile?.security?.lockedChatIds?.includes(data.id) && '🔒 '}
                       {type === 'group' ? data.name : data.otherUser ? nameOf(data.otherUser) : 'Unknown'}
                     </span>
-                    <span className="conv-time">{formatTimestamp(data.lastMessageAt)}</span>
+                    <span className="conv-time">{data.mutedFor?.[user?.uid] && <em className="conv-muted" title="Muted">🔕</em>}{formatTimestamp(data.lastMessageAt)}</span>
                   </div>
                   <div className="conv-bottom">
                     <span className="conv-last-msg">
                       {data.lastMessage
-                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(previewText(listText(data, type)), 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
+                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : (type === 'group' && data.lastMessage.senderName ? `${String(data.lastMessage.senderName).split(' ')[0]}: ` : '')}${data.lastMessage.type === 'text' ? truncate(previewText(listText(data, type)), 34) : kindLabel(data.lastMessage)}`
                         : 'Say something!'}
                     </span>
                     {(data.unreadCount?.[user?.uid] || 0) > 0 && (

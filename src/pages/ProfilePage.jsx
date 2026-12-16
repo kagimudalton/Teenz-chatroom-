@@ -231,6 +231,7 @@ const ProfilePage = ({ onClose }) => {
     app: (
       <Card>
         <InstallAppButton variant="settings" />
+        <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={() => { onClose(); setTimeout(() => window.dispatchEvent(new Event('amiko:tour')), 250) }}>🧭 Take a quick tour</button>
         {isNativeApp() && (
           <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
             try {

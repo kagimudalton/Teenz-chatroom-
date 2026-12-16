@@ -336,14 +336,14 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
       {(showPlan || counterPlan) && <PlanModal initial={counterPlan} onClose={() => { setShowPlan(false); setCounterPlan(null) }} onSend={async (t) => warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', t, 'text', null, null, group.disappearingDuration))} />}
       <form className="msg-input-bar" onSubmit={handleSend}>
         <div className="media-menu-wrap">
-          <button type="button" className="ib" aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
+          <button type="button" className={`ib attach ${showMediaMenu ? 'open' : ''}`} aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
           {showMediaMenu && (
             <div className="media-menu" onClick={e => e.stopPropagation()}>
-              <button type="button" onClick={() => { imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
-              <button type="button" onClick={() => { videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
-              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}>⚡ Quick replies</button>
-              <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
-              <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}>📅 Plan it</button>
+              <button type="button" onClick={() => { imageInputRef.current?.click(); setShowMediaMenu(false) }}><i>🖼️</i><span>Image</span></button>
+              <button type="button" onClick={() => { videoInputRef.current?.click(); setShowMediaMenu(false) }}><i>🎬</i><span>Video</span></button>
+              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}><i>⚡</i><span>Quick replies</span></button>
+              <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}><i>🎤</i><span>Voice note</span></button>
+              <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}><i>📅</i><span>Plan it</span></button>
             </div>
           )}
         </div>

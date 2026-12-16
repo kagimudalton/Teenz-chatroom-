@@ -777,18 +777,18 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       ) : (
       <form className="msg-input-bar" onSubmit={handleSendText}>
         <div className="media-menu-wrap">
-          <button type="button" className="ib" aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
+          <button type="button" className={`ib attach ${showMediaMenu ? 'open' : ''}`} aria-label="Attach" onClick={(e) => { e.stopPropagation(); setShowMediaMenu(v => !v); setShowEmoji(false) }}><Ico name="plus" /></button>
           {showMediaMenu && (
             <div className="media-menu" onClick={e => e.stopPropagation()}>
-              <button type="button" onClick={() => { viewOnceNextRef.current = false; imageInputRef.current?.click(); setShowMediaMenu(false) }}>🖼️ Image</button>
-              <button type="button" onClick={() => { viewOnceNextRef.current = false; videoInputRef.current?.click(); setShowMediaMenu(false) }}>🎬 Video</button>
-              <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}>🎤 Voice note</button>
-              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}>⚡ Quick replies</button>
-              <button type="button" onClick={() => { viewOnceNextRef.current = true; imageInputRef.current?.click(); setShowMediaMenu(false) }}>① Photo · view once</button>
-              <button type="button" onClick={() => { viewOnceNextRef.current = true; videoInputRef.current?.click(); setShowMediaMenu(false) }}>① Video · view once</button>
-              <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}>📅 Plan it</button>
-              {!otherUser?.official && <button type="button" onClick={() => { setShowWalk(true); setShowMediaMenu(false) }}>🚶 Safe walk</button>}
-              <button type="button" onClick={() => { setShowSchedule(true); setShowMediaMenu(false) }}>🕒 Schedule message</button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = false; imageInputRef.current?.click(); setShowMediaMenu(false) }}><i>🖼️</i><span>Image</span></button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = false; videoInputRef.current?.click(); setShowMediaMenu(false) }}><i>🎬</i><span>Video</span></button>
+              <button type="button" onClick={() => { setShowRecorder(true); setShowMediaMenu(false) }}><i>🎤</i><span>Voice note</span></button>
+              <button type="button" onClick={() => { setShowQuick(true); setShowMediaMenu(false) }}><i>⚡</i><span>Quick replies</span></button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = true; imageInputRef.current?.click(); setShowMediaMenu(false) }}><i>①</i><span>View-once photo</span></button>
+              <button type="button" onClick={() => { viewOnceNextRef.current = true; videoInputRef.current?.click(); setShowMediaMenu(false) }}><i>①</i><span>View-once video</span></button>
+              <button type="button" onClick={() => { setShowPlan(true); setShowMediaMenu(false) }}><i>📅</i><span>Plan it</span></button>
+              {!otherUser?.official && <button type="button" onClick={() => { setShowWalk(true); setShowMediaMenu(false) }}><i>🚶</i><span>Safe walk</span></button>}
+              <button type="button" onClick={() => { setShowSchedule(true); setShowMediaMenu(false) }}><i>🕒</i><span>Schedule message</span></button>
             </div>
           )}
         </div>

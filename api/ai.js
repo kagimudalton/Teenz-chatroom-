@@ -1,0 +1,93 @@
+// Vercel serverless function: "Lyra" – a friendly helper inside the app.
+// Uses FREE AI providers. Set GROQ_API_KEY and/or GEMINI_API_KEY in Vercel (Settings > Environment Variables).
+// Groq is tried first, Gemini is the backup. Optional: GROQ_MODEL, GEMINI_MODEL, AI_DAILY_LIMIT (per person).
+// Messages are NOT stored on the server. Only a per-day counter is kept so nobody can run up the bill.
+import { createRequire } from 'module'
+
+let _admin
+const load = () => {
+  if (_admin) return _admin
+  const require = createRequire(import.meta.url)
+  const { initializeApp, getApps, cert } = require('firebase-admin/app')
+  const { getAuth } = require('firebase-admin/auth')
+  const { getFirestore, FieldValue } = require('firebase-admin/firestore')
+  _admin = { getApps, initializeApp, cert, auth: () => getAuth(), db: () => getFirestore(), FieldValue }
+  return _admin
+}
+
+const ensureInit = () => {
+  const a = load()
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set in Vercel.')
+  if (!a.getApps().length) {
+    let key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+    if (key && key.serviceAccount) key = key.serviceAccount
+    if (key.private_key && key.private_key.includes('\\n')) key.private_key = key.private_key.replace(/\\n/g, '\n')
+    a.initializeApp({ credential: a.cert(key) })
+  }
+  return a
+}
+
+const cors = (res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+}
+
+const SYSTEM = `You are Lyra, a friendly AI helper inside the Amiko chat app, which is used mostly by teenagers and young adults.
+- Be warm, upbeat and brief (usually 1-4 short sentences). Use plain words. A little emoji is fine.
+- Help with: replying to messages and what to say, ideas for plans and hangouts, homework explanations, translating, fun facts, games and jokes, and how to use Amiko.
+- Be honest that you are an AI. Never pretend to be a real person or one of the user's contacts.
+- Never ask for or store personal details such as address, school, passwords or phone numbers, and tell users not to share them with strangers.
+- No sexual content, no help with bullying, hacking, weapons, drugs or anything dangerous. Say no kindly and offer something better.
+- If someone sounds unsafe, in crisis, or talks about hurting themselves or others, respond with care, encourage them to talk to a trusted adult or local emergency services right now, and do not give harmful details.
+- Don't give medical, legal or money advice as if you were a professional; point to a trusted adult or professional for serious matters.`
+
+export default async function handler(req, res) {
+  cors(res)
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method === 'GET') return res.json({ ok: true, configured: !!(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY) })
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
+  try {
+    const providers = [
+      process.env.GROQ_API_KEY && { name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile' },
+      process.env.GEMINI_API_KEY && { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+    ].filter(Boolean)
+    if (!providers.length) return res.status(503).json({ error: 'not_configured' })
+    const a = ensureInit()
+    const idToken = (req.headers.authorization || '').replace('Bearer ', '')
+    const { uid } = await a.auth().verifyIdToken(idToken)
+    const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
+    const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12)
+      .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) }))
+      .filter((m) => m.content.trim())
+    if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'Send a message first' })
+
+    const limit = Math.max(5, Number(process.env.AI_DAILY_LIMIT) || 30)
+    const day = new Date().toISOString().slice(0, 10)
+    const ref = a.db().doc(`aiUsage/${uid}_${day}`)
+    const snap = await ref.get()
+    const used = snap.exists ? (snap.data().count || 0) : 0
+    if (used >= limit) return res.status(429).json({ error: 'limit', limit })
+
+    let reply = '', lastStatus = 0
+    for (const p of providers) {
+      try {
+        const r = await fetch(p.url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
+          body: JSON.stringify({ model: p.model, max_tokens: 450, temperature: 0.7, messages: [{ role: 'system', content: SYSTEM }, ...msgs] }),
+        })
+        lastStatus = r.status
+        if (!r.ok) continue
+        const data = await r.json().catch(() => ({}))
+        reply = String(data?.choices?.[0]?.message?.content || '').trim()
+        if (reply) break
+      } catch { /* try the next provider */ }
+    }
+    if (!reply) return res.status(lastStatus === 429 ? 429 : 502).json({ error: lastStatus === 429 ? 'busy' : 'AI service is not answering right now' })
+    await ref.set({ count: used + 1, uid, day, updatedAt: a.FieldValue.serverTimestamp() }, { merge: true })
+    return res.json({ reply: reply || '…', left: Math.max(0, limit - used - 1) })
+  } catch (e) {
+    return res.status(500).json({ error: e.message || 'Something went wrong' })
+  }
+}
