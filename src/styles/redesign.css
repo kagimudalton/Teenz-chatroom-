@@ -594,3 +594,60 @@ button:active:not(:disabled){transform:scale(.97)}
 .viewer-item{align-items:center}
 .story-reshare-opt{display:flex;align-items:center;gap:10px;margin:10px 0 2px;color:inherit;font-size:.9rem}
 .story-reshare-opt input{width:20px;height:20px;accent-color:var(--accent-purple)}
+
+/* ============================================================
+   Calls: full-screen, glassy, calmer
+   ============================================================ */
+.call-modal{background:#07060f;overflow:hidden}
+.call-backdrop{position:absolute;inset:-8%;background-size:cover;background-position:center;filter:blur(46px) saturate(1.5) brightness(.5);transform:scale(1.1);z-index:0}
+.call-modal>.call-remote,.call-modal>.call-controls{position:relative;z-index:1}
+.call-modal .call-remote{background:transparent!important}
+.call-modal .call-avatar-bg{background:radial-gradient(circle at 50% 38%,rgba(108,77,255,.35),transparent 65%)}
+.call-avatar-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:190px;height:190px}
+.call-avatar-wrap.big{width:260px;height:260px}
+.call-avatar-wrap i{position:absolute;inset:18%;border-radius:50%;border:2px solid rgba(255,255,255,.28);opacity:0}
+.call-avatar-wrap.waiting i{animation:callWave 2.8s ease-out infinite}
+.call-avatar-wrap.waiting i:nth-child(2){animation-delay:.9s}
+.call-avatar-wrap.waiting i:nth-child(3){animation-delay:1.8s}
+@keyframes callWave{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+.call-avatar-wrap.live .call-avatar-ring{animation:none;box-shadow:0 0 0 6px rgba(46,229,157,.25)}
+.call-modal .call-name{text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.call-modal .call-state-label{color:rgba(255,255,255,.75);font-size:1rem;letter-spacing:.04em}
+.call-topbar{position:absolute;z-index:5;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:99px;color:#fff;
+  background:rgba(20,16,40,.45);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:opacity .3s ease,transform .3s ease}
+.call-topbar span{opacity:.8;font-variant-numeric:tabular-nums}
+.call-modal.ui-hidden .call-topbar{opacity:0;transform:translate(-50%,-14px)}
+.call-local{cursor:grab;touch-action:none;z-index:4;top:calc(env(safe-area-inset-top,0px) + 64px)!important;border:2px solid rgba(255,255,255,.3)!important;transition:box-shadow .2s ease}
+.call-local:active{cursor:grabbing;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+
+.call-modal .call-controls{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;justify-content:center;transition:opacity .3s ease,transform .3s ease}
+.call-modal.ui-hidden .call-controls{opacity:0;transform:translateY(24px);pointer-events:none}
+.call-modal .call-controls-row.call-dock{gap:14px!important;padding:14px 18px!important;border-radius:34px;flex-wrap:wrap;max-width:100%;
+  background:rgba(24,18,48,.5);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 50px rgba(0,0,0,.5);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+.call-modal .call-ctrl-btn:not(.hang-up){width:58px!important;height:58px!important;background-image:none!important;background-color:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.12)}
+.call-modal .call-ctrl-btn.active-ctrl:not(.hang-up){background-image:none!important;background-color:#fff;color:#1a1233}
+.call-modal .call-ctrl-btn.hang-up{background-image:none!important;width:64px!important;height:64px!important;background-color:#ff4560;box-shadow:0 8px 24px rgba(255,69,96,.55)}
+.call-modal .call-ctrl-btn svg{width:26px;height:26px}
+.call-modal .call-ctrl-label{color:rgba(255,255,255,.7);font-size:.7rem}
+.call-modal .call-ctrl-group{gap:6px}
+
+/* incoming call, full screen */
+.incoming-full{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 64px) 24px calc(env(safe-area-inset-bottom,0px) + 56px);
+  background:radial-gradient(circle at 50% 35%,#2a1a66,#07060f 70%);color:#fff;overflow:hidden;opacity:0;transform:scale(1.03);transition:opacity .35s ease,transform .35s ease}
+.incoming-full.visible{opacity:1;transform:none}
+.incoming-full>*:not(.call-backdrop){position:relative;z-index:1}
+.incoming-top{text-align:center}
+.incoming-kind{display:inline-block;padding:6px 14px;border-radius:99px;font-size:.8rem;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.incoming-top h2{margin:16px 0 6px;font-family:var(--font-display);font-size:2rem}
+.incoming-top p{margin:0;opacity:.75}
+.incoming-top small{opacity:.6}
+.incoming-actions{display:flex;gap:64px}
+.incoming-actions .incoming-call-action-group{display:flex;flex-direction:column;align-items:center;gap:10px}
+.incoming-call-action-label{font-size:.8rem;color:rgba(255,255,255,.8)}
+.reject-call-btn.big,.accept-call-btn.big{width:76px;height:76px}
+.reject-call-btn.big svg,.accept-call-btn.big svg{width:32px;height:32px}
+.accept-call-btn.big{background:#2ee59d;color:#052;box-shadow:0 10px 30px rgba(46,229,157,.55);animation:acceptNudge 1.6s ease-in-out infinite}
+.reject-call-btn.big{background:#ff4560;box-shadow:0 10px 30px rgba(255,69,96,.5)}
+@keyframes acceptNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+:root[data-anim="off"] .call-avatar-wrap i{display:none}
