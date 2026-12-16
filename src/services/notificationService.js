@@ -13,8 +13,10 @@ export const showMessageNotification = ({ title, body, icon, tag, onClick }) => 
   if (!('Notification' in window)) return
   if (Notification.permission !== 'granted') return
 
+  let showBody = true
+  try { showBody = localStorage.getItem('teenz_notify_preview') !== '0' } catch { /* ignore */ }
   const notification = new Notification(title, {
-    body,
+    body: showBody ? body : 'New message',
     icon: icon || '/icons.svg',
     tag,
     renotify: true,

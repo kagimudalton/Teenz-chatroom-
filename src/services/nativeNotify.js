@@ -25,6 +25,7 @@ export const startNativeNotify = async (uid) => {
       }
     } catch (e) { console.warn('Native notification keys not set', e) }
   }
+  try { P?.watchNetwork?.().catch(() => {}); P?.setNetNotice?.({ on: getNetNotice() }).catch(() => {}); P?.setNotifyPreview?.({ on: getNotifyPreview() }).catch(() => {}) } catch { /* old build */ }
   try { await setDoc(doc(db, 'users', uid), { nativeNotify: text, nativeRing: ring }, { merge: true }) } catch { /* ignore */ }
 }
 
@@ -103,4 +104,18 @@ export const startWalkTracking = async (who, onPosition) => {
     await P.startWalkService({ who })
     return async () => { try { await handle?.remove?.() } catch { /* ignore */ } try { await P.stopWalkService() } catch { /* ignore */ } }
   } catch { return null }
+}
+
+/** "Checking for new messages…" notification when the phone reconnects while Amiko is closed. On by default. */
+export const getNetNotice = () => { try { return localStorage.getItem('teenz_net_notice') !== '0' } catch { return true } }
+export const setNetNotice = async (on) => {
+  try { localStorage.setItem('teenz_net_notice', on ? '1' : '0') } catch { /* ignore */ }
+  try { await getNativePlugin('NotifyKeys')?.setNetNotice?.({ on }) } catch { /* old build */ }
+}
+
+/** Show the message text inside alerts. Off = alerts only say "New message". On by default. */
+export const getNotifyPreview = () => { try { return localStorage.getItem('teenz_notify_preview') !== '0' } catch { return true } }
+export const setNotifyPreview = async (on) => {
+  try { localStorage.setItem('teenz_notify_preview', on ? '1' : '0') } catch { /* ignore */ }
+  try { await getNativePlugin('NotifyKeys')?.setNotifyPreview?.({ on }) } catch { /* old build */ }
 }

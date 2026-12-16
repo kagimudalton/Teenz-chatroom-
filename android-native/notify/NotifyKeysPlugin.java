@@ -26,6 +26,39 @@ public class NotifyKeysPlugin extends Plugin {
         } catch (Throwable t) { /* ignore */ }
     }
 
+    /** ask Android to wake Amiko's receiver whenever the phone gets a connection (works while the app is closed) */
+    @PluginMethod
+    public void watchNetwork(PluginCall call) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            android.content.Intent i = new android.content.Intent(getContext(), NetworkReceiver.class);
+            int fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            if (android.os.Build.VERSION.SDK_INT >= 31) fl |= android.app.PendingIntent.FLAG_MUTABLE;
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(getContext(), 1704, i, fl);
+            android.net.NetworkRequest req = new android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
+            if (android.os.Build.VERSION.SDK_INT >= 26 && cm != null) cm.registerNetworkCallback(req, pi);
+            call.resolve();
+        } catch (Throwable t) { call.reject("network-watch-failed"); }
+    }
+
+    /** show the message text in alerts (true) or only "New message" (false) */
+    @PluginMethod
+    public void setNotifyPreview(PluginCall call) {
+        try {
+            getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE).edit().putBoolean("show_preview", call.getBoolean("on", true)).apply();
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
+    /** turn the "Checking for new messages" notice on or off */
+    @PluginMethod
+    public void setNetNotice(PluginCall call) {
+        try {
+            getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE).edit().putBoolean("net_notice", call.getBoolean("on", true)).apply();
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
     /** start keeping track of the position while the app is in the background (shows a notification) */
     @PluginMethod
     public void startWalkService(PluginCall call) {

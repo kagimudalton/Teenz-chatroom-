@@ -1,4 +1,8 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { getNetNotice, setNetNotice, getNotifyPreview, setNotifyPreview } from '../services/nativeNotify.js'
+import ThemePicker from '../components/ui/ThemePicker.jsx'
+import { checkAnnouncer } from '../services/announceService.js'
+import { getGlass, saveGlass, TEXT_SCALES, getTextScale, saveTextScale, getAnim, saveAnim } from '../services/themeService.js'
 import { registerUsername, releaseUsername, lookupUserByUsername } from '../services/contactsService.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { doc, updateDoc } from 'firebase/firestore'
@@ -30,6 +34,7 @@ import { speak } from '../components/ui/DailyGreeting.jsx'
 
 const ProfilePage = ({ onClose }) => {
   const { user, userProfile, refreshProfile, logout } = useAuth()
+  const [netNotice, setNetNoticeState] = useState(getNetNotice())
   const [username, setUsername] = useState(userProfile?.username || '')
   const [bio, setBio] = useState(userProfile?.bio || '')
   const [showLastSeen, setShowLastSeen] = useState(userProfile?.showLastSeen !== false)
@@ -37,6 +42,18 @@ const ProfilePage = ({ onClose }) => {
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef(null)
   const [showDoctor, setShowDoctor] = useState(false)
+  const [showTheme, setShowTheme] = useState(false)
+  const [page, setPage] = useState(null)
+  const [dev, setDev] = useState(false)
+  const [preview, setPreviewState] = useState(getNotifyPreview())
+  const [glass, setGlassState] = useState(getGlass())
+  const [scale, setScaleState] = useState(getTextScale())
+  const [anim, setAnimState] = useState(getAnim())
+  useEffect(() => { checkAnnouncer().then((r) => setDev(!!r?.admin)).catch(() => {}) }, [])
+  const toggleLastSeen = async (on) => {
+    setShowLastSeen(on)
+    try { await updateDoc(doc(db, 'users', user.uid), { showLastSeen: on }); refreshProfile() } catch { toast.error('Could not save this') }
+  }
 
   const handleSave = async () => {
     if (!username.trim()) { toast.error('Username cannot be empty'); return }
@@ -85,126 +102,201 @@ const ProfilePage = ({ onClose }) => {
     }
   }
 
-  const Section = ({ title, hint, children }) => (
+  const Card = ({ title, hint, children }) => (
     <section className="set-section">
-      <h3 className="set-title">{title}</h3>
+      {title && <h3 className="set-title">{title}</h3>}
       {hint && <p className="set-hint">{hint}</p>}
       <div className="set-card">{children}</div>
     </section>
   )
+  const Chips = ({ value, onPick, items }) => (
+    <div className="set-row-btns">
+      {items.map(([id, label]) => <button key={id} type="button" className={`set-chip-btn ${value === id ? 'active' : ''}`} onClick={() => onPick(id)}>{label}</button>)}
+    </div>
+  )
+  const Toggle = ({ label, sub, checked, onChange }) => (
+    <label className="set-toggle">
+      <span>{label}{sub && <small>{sub}</small>}</span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  )
+
+  const groups = [
+    { name: 'You', items: [
+      { id: 'profile', icon: '👤', title: 'Profile', sub: userProfile?.bio || 'Name, photo and bio' },
+      { id: 'battery', icon: '🔋', title: 'Social battery', sub: 'Tell people how much energy you have' },
+      { id: 'accounts', icon: '👥', title: 'Accounts and invites', sub: 'Switch accounts, invite friends' },
+    ] },
+    { name: 'Safety', items: [
+      { id: 'privacy', icon: '🛡️', title: 'Privacy and security', sub: 'Last seen, locked chats, encryption, who sees your status' },
+    ] },
+    { name: 'App', items: [
+      { id: 'notifications', icon: '🔔', title: 'Notifications', sub: 'Alerts, previews, fixes and tests' },
+      { id: 'appearance', icon: '🎨', title: 'Appearance', sub: 'Theme, glass, text size and motion' },
+      { id: 'language', icon: '🌐', title: 'Language', sub: 'Translation language' },
+      { id: 'app', icon: '📱', title: 'App and updates', sub: `Build ${CURRENT_BUILD}` },
+    ] },
+    ...(dev ? [{ name: 'Community', items: [{ id: 'community', icon: '📣', title: 'Post as Amiko Team', sub: 'Messages and statuses to everyone' }] }] : []),
+  ]
+  const titleOf = (id) => groups.flatMap((g) => g.items).find((x) => x.id === id)?.title || (id === 'danger' ? 'Sign out and delete' : 'Settings')
+
+  const pages = {
+    profile: (
+      <>
+        <div className="set-hero">
+          <div className="profile-avatar-wrap">
+            <UserAvatar user={userProfile} size={96} showViewer={true} />
+            <button className="change-photo-btn" onClick={() => fileInputRef.current?.click()} disabled={uploading}>{uploading ? '⏳' : '📷'}</button>
+          </div>
+          <p className="profile-email">{user?.email}</p>
+        </div>
+        <Card>
+          <div className="form-group">
+            <label>Username</label>
+            <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="Your username" maxLength={20} />
+            <span className="form-hint">{username.length}/20 chars</span>
+          </div>
+          <div className="form-group">
+            <label>Bio</label>
+            <textarea className="bio-input" value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell people about yourself..." maxLength={100} rows={3} />
+            <span className="form-hint">{bio.length}/100 chars</span>
+          </div>
+          <button className="auth-submit-btn" onClick={handleSave} disabled={saving}>{saving ? <span className="btn-spinner" /> : 'Save changes'}</button>
+        </Card>
+      </>
+    ),
+    battery: <Card><SocialBattery /></Card>,
+    accounts: <><Card title="Accounts"><AccountSwitcher /></Card><Card title="Invite friends"><InviteBox /></Card></>,
+    privacy: (
+      <>
+        <Card title="Who sees what" hint="Your private chats are end-to-end encrypted.">
+          <Toggle label="Show last seen to others" checked={showLastSeen} onChange={toggleLastSeen} />
+          <StatusPrivacy />
+          <FindMeSettings />
+        </Card>
+        <Card title="Locks and PIN"><SecuritySettings /></Card>
+        <Card title="Encryption"><E2EESettings /></Card>
+      </>
+    ),
+    notifications: (
+      <>
+        <Card title="Fix and test">
+          <button type="button" className="auth-submit-btn" onClick={() => setShowDoctor(true)}>🩺 Fix notifications</button>
+          {isNativeApp() && (
+            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+              const r = await registerPush(user.uid)
+              if (r === 'ok') toast.success('Notifications are on for this phone'); else toast.error(r, { duration: 9000 })
+            }}>🔔 Turn on notifications</button>
+          )}
+          <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+            try {
+              const r = await sendTestPush()
+              if (r.problem) toast.error(r.problem, { duration: 10000 })
+              else if (r.errors?.length) toast.error(`Sent ${r.sent}/${r.phones}. Google said: ${r.errors[0]}`, { duration: 12000 })
+              else toast.success(`Test sent to ${r.sent} phone(s)${r.removedOld ? `, cleaned ${r.removedOld} old one(s)` : ''}. Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
+            } catch (e) { toast.error('Test failed: ' + e.message, { duration: 12000 }) }
+          }}>🧪 Send me a test notification</button>
+        </Card>
+        <Card title="What alerts show">
+          <Toggle label="Show message text in alerts" sub="Off: alerts only say “New message”. Good when others can see your screen." checked={preview} onChange={(v) => { setPreviewState(v); setNotifyPreview(v) }} />
+          {isNativeApp() && <Toggle label="“Checking for new messages…” notice" sub="Shows briefly when your connection comes back and Amiko is closed." checked={netNotice} onChange={(v) => { setNetNoticeState(v); setNetNotice(v) }} />}
+        </Card>
+        <Card title="Phone permissions"><PhonePermissions /></Card>
+      </>
+    ),
+    appearance: (
+      <>
+        <Card title="Look">
+          <button type="button" className="auth-submit-btn" onClick={() => setShowTheme(true)}>🎨 Theme, colour and dark or light</button>
+        </Card>
+        <Card title="Glass effect" hint="The frosted, see-through look on bars and sheets. Turn it off to save battery on older phones.">
+          <Chips value={glass} onPick={(v) => { setGlassState(v); saveGlass(v) }} items={[['on', 'Full'], ['soft', 'Soft'], ['off', 'Off']]} />
+        </Card>
+        <Card title="Text size" hint="Makes everything in Amiko bigger or smaller.">
+          <Chips value={scale} onPick={(v) => { setScaleState(v); saveTextScale(v) }} items={TEXT_SCALES.map((t) => [t.id, t.label])} />
+        </Card>
+        <Card title="Motion" hint="How much the app moves. Off stops all animation.">
+          <Chips value={anim} onPick={(v) => { setAnimState(v); saveAnim(v) }} items={[['full', 'Full'], ['calm', 'Calm'], ['off', 'Off']]} />
+        </Card>
+        <Card title="Greetings">
+          <Toggle label="Daily greeting" sub="Holidays, weekends, new week and month" checked={isGreetingEnabled()} onChange={(v) => setGreetingEnabled(v)} />
+          <div className="set-row-btns">
+            <button type="button" className="set-chip-btn" onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas</button>
+            <button type="button" className="set-chip-btn" onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Amiko!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Hear the greeting</button>
+          </div>
+        </Card>
+      </>
+    ),
+    language: <Card><TranslateLang /></Card>,
+    app: (
+      <Card>
+        <InstallAppButton variant="settings" />
+        {isNativeApp() && (
+          <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
+            try {
+              const u = await checkForUpdate()
+              if (u) { toast.success(`Build ${u.build} found. Downloading…`); startUpdate(u.url) } else toast.success(`You have the newest version (build ${CURRENT_BUILD})`)
+            } catch (e) { toast.error('Could not check for updates: ' + e.message) }
+          }}>⬆️ Check for updates (build {CURRENT_BUILD})</button>
+        )}
+      </Card>
+    ),
+    community: <AnnounceBox />,
+    danger: (
+      <Card title="Leaving">
+        <button className="signout-btn" onClick={async () => { requestWipe(); try { await logout() } finally { window.location.reload() } }}>🚪 Sign out</button>
+        <DeleteAccount />
+      </Card>
+    ),
+  }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       {showDoctor && <NotificationDoctor onClose={() => setShowDoctor(false)} />}
+      {showTheme && <ThemePicker onClose={() => setShowTheme(false)} />}
       <div className="modal-card profile-card set-sheet" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>You</h2>
+          {page ? <button type="button" className="hb set-back" aria-label="Back" onClick={() => setPage(null)}>‹</button> : null}
+          <h2>{page ? titleOf(page) : 'Settings'}</h2>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: 'none' }} />
 
         <div className="profile-content">
-          {/* Profile header */}
-          <div className="set-hero">
-            <div className="profile-avatar-wrap">
-              <UserAvatar user={userProfile} size={96} showViewer={true} />
-              <button className="change-photo-btn" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-                {uploading ? '⏳' : '📷'}
+          {!page ? (
+            <div className="set-home">
+              <button type="button" className="set-me" onClick={() => setPage('profile')}>
+                <UserAvatar user={userProfile} size={64} />
+                <span><b>{userProfile?.username || 'You'}</b><small>{user?.email}</small></span>
+                <i>›</i>
               </button>
+              {groups.map((g) => (
+                <section className="set-group" key={g.name}>
+                  <h3 className="set-title">{g.name}</h3>
+                  <div className="set-list">
+                    {g.items.map((it) => (
+                      <button type="button" className="set-row" key={it.id} onClick={() => setPage(it.id)}>
+                        <span className="set-row-ico">{it.icon}</span>
+                        <span className="set-row-txt"><b>{it.title}</b><small>{it.sub}</small></span>
+                        <i>›</i>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              <section className="set-group">
+                <div className="set-list">
+                  <button type="button" className="set-row danger" onClick={() => setPage('danger')}>
+                    <span className="set-row-ico">🚪</span>
+                    <span className="set-row-txt"><b>Sign out and delete</b><small>Leave this account or remove it</small></span>
+                    <i>›</i>
+                  </button>
+                </div>
+              </section>
             </div>
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: 'none' }} />
-            <div className="set-hero-name">{userProfile?.username || 'You'}</div>
-            <p className="profile-email">{user?.email}</p>
-          </div>
-
-          <Section title="Profile">
-            <div className="form-group">
-              <label>Username</label>
-              <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="Your username" maxLength={20} />
-              <span className="form-hint">{username.length}/20 chars</span>
-            </div>
-            <div className="form-group">
-              <label>Bio</label>
-              <textarea className="bio-input" value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell people about yourself..." maxLength={100} rows={3} />
-              <span className="form-hint">{bio.length}/100 chars</span>
-            </div>
-            <button className="auth-submit-btn" onClick={handleSave} disabled={saving}>
-              {saving ? <span className="btn-spinner" /> : 'Save changes'}
-            </button>
-          </Section>
-
-          <Section title="Social battery">
-            <SocialBattery />
-          </Section>
-
-          <Section title="Account">
-            <AccountSwitcher />
-            <InviteBox />
-          </Section>
-
-          <Section title="Privacy & security" hint="Your private chats are end-to-end encrypted.">
-            <label className="checkbox-label">
-              <input type="checkbox" checked={showLastSeen} onChange={e => setShowLastSeen(e.target.checked)} />
-              <span className="checkmark" />
-              Show last seen to others
-            </label>
-            <SecuritySettings />
-            <E2EESettings />
-            <FindMeSettings />
-            <StatusPrivacy />
-          </Section>
-
-          <Section title="Language">
-            <TranslateLang />
-          </Section>
-
-          <Section title="Notifications">
-            <button type="button" className="auth-submit-btn" onClick={() => setShowDoctor(true)}>🩺 Fix notifications</button>
-            <PhonePermissions />
-            {isNativeApp() && (
-              <button type="button" className="auth-submit-btn" onClick={async () => {
-                const r = await registerPush(user.uid)
-                if (r === 'ok') toast.success('Notifications are on for this phone'); else toast.error(r, { duration: 9000 })
-              }}>🔔 Turn on notifications</button>
-            )}
-            <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
-              try {
-                const r = await sendTestPush()
-                if (r.problem) toast.error(r.problem, { duration: 10000 })
-                else if (r.errors?.length) toast.error(`Sent ${r.sent}/${r.phones}. Google said: ${r.errors[0]}`, { duration: 12000 })
-                else toast.success(`Test sent to ${r.sent} phone(s)${r.removedOld ? `, cleaned ${r.removedOld} old one(s)` : ''}. Close the app now: it should arrive in a few seconds.`, { duration: 8000 })
-              } catch (e) { toast.error('Test failed: ' + e.message, { duration: 12000 }) }
-            }}>🧪 Send me a test notification</button>
-          </Section>
-
-          <Section title="App">
-            <InstallAppButton variant="settings" />
-            {isNativeApp() && (
-              <button type="button" className="auth-submit-btn" style={{ marginTop: 10 }} onClick={async () => {
-                try {
-                  const u = await checkForUpdate()
-                  if (u) { toast.success(`Build ${u.build} found. Downloading…`); startUpdate(u.url) } else toast.success(`You have the newest version (build ${CURRENT_BUILD})`)
-                } catch (e) { toast.error('Could not check for updates: ' + e.message) }
-              }}>⬆️ Check for updates (build {CURRENT_BUILD})</button>
-            )}
-            <label className="checkbox-label" style={{ marginTop: 12 }}>
-              <input type="checkbox" defaultChecked={isGreetingEnabled()} onChange={(e) => setGreetingEnabled(e.target.checked)} />
-              <span className="checkmark" />
-              Daily greeting (holidays, weekends, new week and month)
-            </label>
-            <div className="set-row-btns">
-              <button type="button" className="set-chip-btn" onClick={() => window.dispatchEvent(new Event('teenz-preview-santa'))}>🎅 Preview Christmas</button>
-              <button type="button" className="set-chip-btn" onClick={async () => { if (!(await speak('Ho ho ho! Merry Christmas from Amiko!'))) toast.error('This phone has no voice engine. Install or enable Text-to-speech in your phone settings.') }}>🔊 Voice greeting</button>
-            </div>
-          </Section>
-
-          <Section title="Community">
-            <AnnounceBox />
-          </Section>
-
-          <Section title="Danger zone">
-            <button className="signout-btn" onClick={async () => { requestWipe(); try { await logout() } finally { window.location.reload() } }}>🚪 Sign out</button>
-            <DeleteAccount />
-          </Section>
+          ) : (
+            <div className="set-page" key={page}>{pages[page]}</div>
+          )}
         </div>
       </div>
     </div>

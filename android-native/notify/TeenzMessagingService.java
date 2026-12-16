@@ -176,9 +176,10 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
     }
 
     private void show(RemoteMessage msg, Map<String, String> data) {
-        String text = unlock(data);
+        boolean showText = getSharedPreferences("teenz_notify", MODE_PRIVATE).getBoolean("show_preview", true);
+        String text = showText ? unlock(data) : null;
         String title = data.get("title") != null ? data.get("title") : "Amiko";
-        String body = text != null ? text : (data.get("body") != null ? data.get("body") : "New message");
+        String body = !showText ? "New message" : (text != null ? text : (data.get("body") != null ? data.get("body") : "New message"));
         String convo = data.get("conversationId") != null ? data.get("conversationId") : "chat";
 
         List<String> lines;

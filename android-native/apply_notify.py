@@ -9,7 +9,7 @@ pkg_dir = os.path.join(main, 'java/com/teenz/chatroom')
 backup = 'android/.notify-backup'
 mp = os.path.join(main, 'AndroidManifest.xml')
 gp = 'android/app/build.gradle'
-JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java', 'AlarmReceiver.java', 'CallDeclineReceiver.java', 'WalkLocationService.java']
+JAVA = ['NotifyCrypto.java', 'NotifyStore.java', 'NotifyKeysPlugin.java', 'TeenzMessagingService.java', 'AlarmReceiver.java', 'CallDeclineReceiver.java', 'WalkLocationService.java', 'NetworkReceiver.java']
 
 def main_activity():
     c = glob.glob(os.path.join(main, 'java/**/MainActivity.java'), recursive=True)
@@ -60,7 +60,7 @@ if 'NotifyKeysPlugin' not in ma:
     open(main_activity(), 'w').write(ma)
 
 s = open(mp).read()
-for perm in ('android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.VIBRATE', 'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION'):
+for perm in ('android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.VIBRATE', 'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.ACCESS_NETWORK_STATE'):
     if perm not in s:
         s = s.replace('<application', '    <uses-permission android:name="%s" />\n    <application' % perm, 1)
 if 'xmlns:tools=' not in s:
@@ -75,6 +75,8 @@ if 'AlarmReceiver' not in s:
     s = s.replace('</application>', '    <receiver android:name=".AlarmReceiver" android:exported="false" />\n    </application>', 1)
 if 'CallDeclineReceiver' not in s:
     s = s.replace('</application>', '    <receiver android:name=".CallDeclineReceiver" android:exported="false" />\n    </application>', 1)
+if 'NetworkReceiver' not in s:
+    s = s.replace('</application>', '    <receiver android:name=".NetworkReceiver" android:exported="false" />\n    </application>', 1)
 if 'WalkLocationService' not in s:
     s = s.replace('</application>', '    <service android:name=".WalkLocationService" android:exported="false" android:foregroundServiceType="location" />\n    </application>', 1)
 open(mp, 'w').write(s)

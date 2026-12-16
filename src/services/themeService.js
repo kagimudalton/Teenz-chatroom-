@@ -43,6 +43,7 @@ export const saveMode = (mode) => { try { localStorage.setItem(MODE_KEY, mode) }
 export const initMode = () => {
   applyMode()
   applyAnim()
+  applyAppearance()
   try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (getMode() === 'system') applyMode('system') }) } catch { /* ignore */ }
 }
 
@@ -64,4 +65,19 @@ export const loadUserTheme = async (userId) => {
     return snap.data().theme
   }
   return PRESET_THEMES[0]
+}
+
+// ---- Glass effect and text size ----
+const GLASS_KEY = 'teenz_glass'
+export const getGlass = () => { try { return localStorage.getItem(GLASS_KEY) || 'on' } catch { return 'on' } }
+export const saveGlass = (v) => { try { localStorage.setItem(GLASS_KEY, v) } catch { /* ignore */ } applyAppearance() }
+const SCALE_KEY = 'teenz_text_scale'
+export const TEXT_SCALES = [{ id: 'sm', label: 'Small', pct: 92 }, { id: 'md', label: 'Normal', pct: 100 }, { id: 'lg', label: 'Large', pct: 112 }, { id: 'xl', label: 'Huge', pct: 126 }]
+export const getTextScale = () => { try { return localStorage.getItem(SCALE_KEY) || 'md' } catch { return 'md' } }
+export const saveTextScale = (v) => { try { localStorage.setItem(SCALE_KEY, v) } catch { /* ignore */ } applyAppearance() }
+export const applyAppearance = () => {
+  const r = document.documentElement
+  r.dataset.glass = getGlass()
+  const pct = (TEXT_SCALES.find((t) => t.id === getTextScale()) || TEXT_SCALES[1]).pct
+  r.style.fontSize = pct === 100 ? '' : `${pct}%`
 }

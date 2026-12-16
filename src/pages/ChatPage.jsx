@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useConversations } from '../hooks/useConversations.js'
 import { useGroups } from '../hooks/useGroups.js'
+import { useListPreviews } from '../hooks/useListPreviews.js'
+import { previewFor } from '../services/listPreview.js'
 import { useCall } from '../hooks/useCall.js'
 import { getUserDocument } from '../services/authService.js'
 import ConversationList from '../components/chat/ConversationList.jsx'
@@ -83,6 +85,18 @@ const ChatPage = () => {
   // phone app: let Android learn everyone's chat keys, so closed-app alerts can show the real message
   useEffect(() => { rememberPeersOf((conversations || []).map((c) => c.otherUser?.uid)) }, [conversations])
   const { groups, loading: groupsLoading } = useGroups()
+  const previewRows = useMemo(() => [
+    ...(conversations || []).map((c) => ({ id: c.id, isGroup: false, lm: c.lastMessage, at: c.lastMessageAt?.toMillis?.() || 0 })),
+    ...(groups || []).map((g) => ({ id: g.id, isGroup: true, lm: g.lastMessage, at: g.lastMessageAt?.toMillis?.() || 0 })),
+  ], [conversations, groups])
+  const openedPreview = useListPreviews(previewRows, user?.uid)
+  // newest message as text: unlocked copy if this phone has opened it, otherwise a calm placeholder (never a padlock)
+  const listText = (data, type) => {
+    const lm = data.lastMessage
+    if (!lm?.enc) return lm?.text || ''
+    const t = openedPreview({ id: data.id, isGroup: type === 'group', at: data.lastMessageAt?.toMillis?.() || 0 })
+    return t === undefined ? '…' : (t || 'Message')
+  }
   const callHook = useCall()
   // a time capsule sent to me: the phone wakes up when it opens (it never shows the message text)
   useEffect(() => {
@@ -139,13 +153,13 @@ const ChatPage = () => {
       const isCurrentlyOpen = activeChatRef.current?.type === 'dm' && activeChatRef.current?.data?.id === conv.id
       const isMuted = conv.mutedFor?.[user?.uid]
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
-        showMessageNotification({
+        previewFor({ id: conv.id, isGroup: false, lm: conv.lastMessage, at: newTime }, user.uid).then((txt) => showMessageNotification({
           title: conv.otherUser ? nameOf(conv.otherUser) : 'New message',
-          body: conv.lastMessage.type === 'text' ? truncate(previewText(conv.lastMessage.text), 80) : (conv.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${conv.lastMessage.type}`),
+          body: conv.lastMessage.type === 'text' ? truncate(previewText(txt || 'Sent you a message'), 80) : (conv.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${conv.lastMessage.type}`),
           icon: conv.otherUser?.photoURL,
           tag: `conv-${conv.id}`,
           onClick: () => handleStartConversation(conv.id, conv.otherUser),
-        })
+        }))
       }
       prevMap.set(conv.id, newTime)
     })
@@ -161,13 +175,13 @@ const ChatPage = () => {
       const isCurrentlyOpen = activeChatRef.current?.type === 'group' && activeChatRef.current?.data?.id === grp.id
       const isMuted = grp.mutedFor?.[user?.uid]
       if (prevTime !== undefined && newTime > prevTime && isFromOther && !isMuted && (document.hidden || !isCurrentlyOpen)) {
-        showMessageNotification({
+        previewFor({ id: grp.id, isGroup: true, lm: grp.lastMessage, at: newTime }, user.uid).then((txt) => showMessageNotification({
           title: grp.name || 'New group message',
-          body: grp.lastMessage.type === 'text' ? truncate(previewText(grp.lastMessage.text), 80) : (grp.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${grp.lastMessage.type}`),
+          body: grp.lastMessage.type === 'text' ? truncate(previewText(txt || 'New message'), 80) : (grp.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${grp.lastMessage.type}`),
           icon: grp.photoURL,
           tag: `group-${grp.id}`,
           onClick: () => setActiveChat({ type: 'group', data: grp }),
-        })
+        }))
       }
       prevMap.set(grp.id, newTime)
     })
@@ -506,7 +520,7 @@ const ChatPage = () => {
                   <div className="conv-bottom">
                     <span className="conv-last-msg">
                       {data.lastMessage
-                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(previewText(data.lastMessage.text), 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
+                        ? `${data.lastMessage.senderId === user.uid ? 'You: ' : ''}${data.lastMessage.type === 'text' ? truncate(previewText(listText(data, type)), 28) : (data.lastMessage.type === 'capsule' ? '🎁 Time capsule' : `📎 ${data.lastMessage.type}`)}`
                         : 'Say something!'}
                     </span>
                     {(data.unreadCount?.[user?.uid] || 0) > 0 && (
