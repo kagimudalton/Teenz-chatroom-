@@ -172,12 +172,12 @@ const AmikoHub = ({ onClose }) => {
               <div><input autoFocus value={askVal} onChange={(e) => setAskVal(e.target.value)} placeholder={ask.ph} /><button type="submit">Go</button><button type="button" onClick={() => { setAsk(null); setAskVal('') }}>✕</button></div>
             </form>
           )}
-          {menu && (
-            <div className="media-menu hub-menu">
-              {MENU.map(([k, ic, l]) => <button key={k} type="button" onClick={() => choose(k)}><i>{ic}</i><span>{l}</span></button>)}
-            </div>
-          )}
           <form className="msg-input-bar" onSubmit={submit}>
+            {menu && (
+              <div className="media-menu hub-menu" onClick={(e) => e.stopPropagation()}>
+                {MENU.map(([k, ic, l]) => <button key={k} type="button" onClick={() => choose(k)}><i>{ic}</i><span>{l}</span></button>)}
+              </div>
+            )}
             <button type="button" className={`ib attach ${menu ? 'open' : ''}`} aria-label="Options" onClick={() => setMenu((v) => !v)}><Ico name="plus" size={22} /></button>
             <input className="msg-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write an announcement…" maxLength={1000} />
             <button type="submit" className={`ib send ${text.trim() ? 'active' : ''}`} disabled={!text.trim() || busy} aria-label="Send"><Ico name="send" size={20} /></button>
