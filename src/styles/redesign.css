@@ -925,3 +925,16 @@ button:active:not(:disabled){transform:scale(.97)}
 .desktop-wait-card button.primary{background:linear-gradient(135deg,var(--accent-purple),#00b8d4);color:#fff}
 .desktop-wait-spin{width:44px;height:44px;margin:0 auto;border-radius:50%;border:4px solid rgba(var(--ink),.15);border-top-color:var(--accent-purple);animation:spinKf .9s linear infinite}
 @keyframes spinKf{to{transform:rotate(360deg)}}
+
+/* Lyra power-ups */
+.lyra-modes{padding:4px 12px 0}
+.lyra-modes button.on{background:linear-gradient(135deg,var(--accent-purple),#00b8d4);color:#fff;border-color:transparent}
+.lyra-acts{display:flex;gap:6px;margin-top:8px}
+.lyra-acts button{padding:4px 10px;border-radius:99px;font-size:.72rem;color:var(--text-secondary);background:rgba(var(--ink),.08)}
+.lyra-acts button:active{background:rgba(var(--ink),.16)}
+.rw-wrap{position:absolute;right:12px;bottom:calc(100% + 6px);z-index:55;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.rw-pill{padding:7px 14px;border-radius:99px;font-size:.8rem;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent-purple),#00b8d4);box-shadow:0 6px 18px rgba(108,77,255,.5);animation:popIn .2s ease}
+.rw-menu{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:300px;padding:10px;border-radius:18px;background:rgba(var(--panel-rgb),.94);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(var(--glass-blur));backdrop-filter:blur(var(--glass-blur));animation:popIn .18s ease}
+.rw-menu button{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:99px;font-size:.82rem;color:var(--text-primary);background:rgba(var(--ink),.1)}
+.rw-menu button i{font-style:normal}
+.rw-menu button:disabled{opacity:.5}

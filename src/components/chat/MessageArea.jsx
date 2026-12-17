@@ -1,4 +1,6 @@
 import Ico from '../ui/Ico.jsx'
+import RewriteChip from './RewriteChip.jsx'
+import { askLyraAbout } from '../../services/aiService.js'
 import QuickReplies from "./QuickReplies.jsx"
 import MediaPreview from "./MediaPreview.jsx"
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -461,6 +463,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           )}
           <button onClick={() => { setForwardMsg(contextMenu); setContextMenu(null) }}>↗️ Forward</button>
           {contextMenu.type === 'text' && contextMenu.text && <button onClick={() => handleTranslate(contextMenu)}>🌐 Translate</button>}
+          {contextMenu.type === 'text' && contextMenu.text && contextMenu.senderId !== user.uid && <button onClick={() => { askLyraAbout(`Help me reply to this message: "${String(contextMenu.text).slice(0, 600)}"`, 'reply'); setContextMenu(null) }}>✨ Ask Lyra to help reply</button>}
           <button onClick={() => handleTogglePin(contextMenu)}>
             {pinnedMessage?.messageId === (contextMenu.messageId || contextMenu.id) ? '📌 Unpin' : '📌 Pin message'}
           </button>
@@ -802,6 +805,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
           <button type="button" className="ib" aria-label="Stickers" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowMediaMenu(false); setShowEmoji(false) }}><Ico name="sticker" /></button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
         </div>
+        <RewriteChip text={text} onApply={setText} />
         <textarea ref={textareaRef} className="msg-input" value={text} onChange={handleTyping} onKeyDown={handleKeyDown} onSelect={handleTextSelect} placeholder={`Message ${nameOf(otherUser)}…`} rows={1} maxLength={2000} spellCheck="true" lang="en" />
         <button type="submit" className={`ib send ${text.trim() ? 'active' : ''}`} aria-label="Send" disabled={!text.trim() || sending}><Ico name="send" size={20} /></button>
       </form>

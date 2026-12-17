@@ -1,4 +1,5 @@
 import Ico from '../ui/Ico.jsx'
+import RewriteChip from './RewriteChip.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { subscribeToGroupMessages, sendGroupMessage, sendGroupMediaMessage, sendGroupStickerMessage, markGroupAsRead, setGroupDisappearingDuration, setGroupTypingStatus, subscribeToGroupTyping, leaveGroup } from '../../services/groupService.js'
@@ -357,6 +358,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
           <button type="button" className="ib" aria-label="Stickers" onClick={(e) => { e.stopPropagation(); setShowStickers(v => !v); setShowEmoji(false) }}><Ico name="sticker" /></button>
           {showStickers && <StickerPicker onSelect={handleStickerSelect} onClose={() => setShowStickers(false)} />}
         </div>
+        <RewriteChip text={text} onApply={setText} />
         <textarea
           ref={textareaRef}
           className="msg-input"

@@ -121,6 +121,12 @@ const ChatPage = () => {
   const [showThemePicker, setShowThemePicker] = useState(false)
   const [showTour, setShowTour] = useState(false)
   const [showAI, setShowAI] = useState(false)
+  const [lyraSeed, setLyraSeed] = useState(null)
+  useEffect(() => {
+    const f = (e) => { setLyraSeed({ ...(e.detail || {}), id: Date.now() }); setShowAI(true) }
+    window.addEventListener('amiko:lyra', f)
+    return () => window.removeEventListener('amiko:lyra', f)
+  }, [])
   const [showHub, setShowHub] = useState(false)
   const [isDev, setIsDev] = useState(false)
   const [rows, setRows] = useState({ hub: isRowShown('hub'), lyra: isRowShown('lyra') })
@@ -430,7 +436,7 @@ const ChatPage = () => {
       {showThemePicker && <ThemePicker onClose={() => setShowThemePicker(false)} />}
       {showTour && <Tour onClose={() => setShowTour(false)} />}
       {!showTour && <GetAppCard />}
-      {showAI && <AmikoAI onClose={() => setShowAI(false)} />}
+      {showAI && <AmikoAI key={lyraSeed?.id || 'a'} seed={lyraSeed} onClose={() => { setShowAI(false); setLyraSeed(null) }} />}
       {showHub && <AmikoHub onClose={() => setShowHub(false)} />}
       {showProfile && <ProfilePage onClose={() => setShowProfile(false)} />}
 
@@ -513,7 +519,7 @@ const ChatPage = () => {
             </button>
           )}
           {rows.lyra && sidebarTab === 'all' && !search && (
-            <button type="button" className="conv-item ai-row" onClick={() => setShowAI(true)}>
+            <button type="button" className="conv-item ai-row" onClick={() => { setLyraSeed(null); setShowAI(true) }}>
               <div className="conv-avatar-wrap"><span className="ai-orb">✨</span></div>
               <div className="conv-info">
                 <div className="conv-top"><span className="conv-name">Lyra</span><span className="conv-time ai-tag">AI</span></div>

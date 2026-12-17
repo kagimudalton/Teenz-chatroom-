@@ -7,9 +7,9 @@ export const saveAiChat = (uid, list) => { try { localStorage.setItem(KEY(uid), 
 export const clearAiChat = (uid) => { try { localStorage.removeItem(KEY(uid)) } catch { /* ignore */ } }
 
 /** messages: [{role:'user'|'assistant', content}] → { reply, left } */
-export const askAmikoAI = async (messages) => {
+export const askAmikoAI = async (messages, opts = {}) => {
   const t = await auth.currentUser.getIdToken()
-  const res = await fetch(`${apiBase()}/api/ai`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ messages }) })
+  const res = await fetch(`${apiBase()}/api/ai`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ messages, mode: opts.mode, name: opts.name }) })
   const data = await res.json().catch(() => ({}))
   if (res.status === 503 || data.error === 'not_configured') throw new Error('off')
   if (data.error === 'busy') throw new Error('busy')
@@ -17,3 +17,16 @@ export const askAmikoAI = async (messages) => {
   if (!res.ok) throw new Error(data.error || `Server error ${res.status}`)
   return data
 }
+
+/** Polishes text you are typing. tone: fix | friendly | short | funny | casual */
+export const rewriteWithLyra = async (text, tone) => {
+  const t = await auth.currentUser.getIdToken()
+  const res = await fetch(`${apiBase()}/api/ai`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ task: 'rewrite', text, tone }) })
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 503 || data.error === 'not_configured') throw new Error('Lyra is not switched on yet')
+  if (data.error === 'busy') throw new Error('Lyra is busy, try again in a minute')
+  if (res.status === 429) throw new Error("You've used today's Lyra messages")
+  if (!res.ok) throw new Error(data.error || 'Lyra could not do that')
+  return data.reply
+}
+export const askLyraAbout = (prompt, mode = 'reply') => window.dispatchEvent(new CustomEvent('amiko:lyra', { detail: { prompt, mode } }))

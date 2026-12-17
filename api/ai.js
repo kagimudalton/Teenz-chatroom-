@@ -42,6 +42,20 @@ const SYSTEM = `You are Lyra, a friendly AI helper inside the Amiko chat app, wh
 - If someone sounds unsafe, in crisis, or talks about hurting themselves or others, respond with care, encourage them to talk to a trusted adult or local emergency services right now, and do not give harmful details.
 - Don't give medical, legal or money advice as if you were a professional; point to a trusted adult or professional for serious matters.`
 
+const MODES = {
+  chill: 'Mode: casual friend. Relaxed, playful, short.',
+  study: 'Mode: study buddy. Explain step by step in simple words, give a tiny example, then check understanding with one short question. Never just hand over answers to graded work; teach.',
+  reply: 'Mode: reply helper. When the user shares a message they received, give exactly 3 short reply options labelled Friendly, Funny and Straight to the point. Keep each under 25 words and sound like a real teen texting, not a robot.',
+  plan: 'Mode: planner. Turn the user\'s idea into a short, practical plan with times or steps. Keep it safe and realistic for young people; suggest daytime, public places and telling a trusted adult for meetups.',
+}
+const TONES = {
+  fix: 'Fix spelling and grammar only. Keep the same words and tone.',
+  friendly: 'Make it warmer and friendlier.',
+  short: 'Make it shorter and clearer.',
+  funny: 'Make it funnier with light, kind humour.',
+  casual: 'Make it more casual and relaxed, like texting a friend.',
+}
+
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
@@ -57,7 +71,9 @@ export default async function handler(req, res) {
     const idToken = (req.headers.authorization || '').replace('Bearer ', '')
     const { uid } = await a.auth().verifyIdToken(idToken)
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
-    const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12)
+    const isRewrite = b.task === 'rewrite'
+    const msgsIn = isRewrite ? [{ role: 'user', content: String(b.text || '').slice(0, 1200) }] : b.messages
+    const msgs = (Array.isArray(msgsIn) ? b.messages : []).slice(-12)
       .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) }))
       .filter((m) => m.content.trim())
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'Send a message first' })
@@ -69,13 +85,17 @@ export default async function handler(req, res) {
     const used = snap.exists ? (snap.data().count || 0) : 0
     if (used >= limit) return res.status(429).json({ error: 'limit', limit })
 
+    const nm = String(b.name || '').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 24).trim()
+    const system = isRewrite
+      ? `You rewrite text messages. ${TONES[b.tone] || TONES.fix} Keep the meaning and the language of the original. Reply with ONLY the rewritten message, no quotes, no explanation.`
+      : `${SYSTEM}\n${MODES[b.mode] || MODES.chill}${nm ? `\nThe user's name is ${nm}; use it only now and then.` : ''}\nAnswer in the language the user writes in.`
     let reply = '', lastStatus = 0
     for (const p of providers) {
       try {
         const r = await fetch(p.url, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-          body: JSON.stringify({ model: p.model, max_tokens: 450, temperature: 0.7, messages: [{ role: 'system', content: SYSTEM }, ...msgs] }),
+          body: JSON.stringify({ model: p.model, max_tokens: isRewrite ? 300 : 500, temperature: isRewrite ? 0.6 : 0.7, messages: [{ role: 'system', content: system }, ...msgs] }),
         })
         lastStatus = r.status
         if (!r.ok) continue
