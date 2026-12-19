@@ -938,3 +938,13 @@ button:active:not(:disabled){transform:scale(.97)}
 .rw-menu button{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:99px;font-size:.82rem;color:var(--text-primary);background:rgba(var(--ink),.1)}
 .rw-menu button i{font-style:normal}
 .rw-menu button:disabled{opacity:.5}
+
+/* ringtone picker */
+.ring-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.ring-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;text-align:left;color:var(--text-primary);background:rgba(var(--ink),.06);border:1px solid rgba(var(--ink),.08);transition:background .15s,transform .15s}
+.ring-item:active{transform:scale(.98)}
+.ring-item.on{background:linear-gradient(135deg,rgba(108,77,255,.24),rgba(0,229,255,.1));border-color:rgba(108,77,255,.45)}
+.ring-item b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ring-item i{font-style:normal;color:var(--text-muted);font-size:.8rem}
+.ring-item:disabled{opacity:.5}
+.ring-note{display:block;margin-top:10px;color:var(--text-muted);font-size:.78rem;line-height:1.35}

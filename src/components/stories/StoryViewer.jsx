@@ -5,6 +5,7 @@ import { getOrCreateConversation, sendTextMessage } from '../../services/chatSer
 import { formatStoryExpiry } from '../../utils/helpers.js'
 import StoryOverlays from './StoryOverlays.jsx'
 import { STORY_BACKGROUNDS } from './TextStoryComposer.jsx'
+import { useCachedUrl } from '../../services/mediaCache.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import toast from 'react-hot-toast'
 import { useContacts } from '../../features/contacts/ContactsContext.jsx'
@@ -29,6 +30,8 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
   const videoRef = useRef(null)
   const currentStory = stories[currentIndex]
   const isOwner = currentUserId === storyUser.uid
+  const mediaSrc = useCachedUrl(currentStory?.mediaURL)
+  const musicSrc = useCachedUrl(currentStory?.musicURL)
 
   useEffect(() => {
     if (!isOwner || !currentStory) return
@@ -147,11 +150,11 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
       <div className="story-content">
         {(currentStory.type === 'image' || currentStory.type === 'video') && (
           <div className="story-frame">
-          {currentStory.type === 'image' && <img src={currentStory.mediaURL} alt="Story" className="story-media" draggable={false} />}
+          {currentStory.type === 'image' && <img src={mediaSrc} alt="Story" className="story-media" draggable={false} />}
           {currentStory.type === 'video' && (
             <video
               ref={videoRef}
-              src={currentStory.mediaURL}
+              src={mediaSrc}
               className="story-media"
               autoPlay
               playsInline
@@ -176,7 +179,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
             <p className="story-audio-label">Audio status</p>
             <audio
               ref={videoRef}
-              src={currentStory.mediaURL}
+              src={mediaSrc}
               autoPlay
               onEnded={goNext}
               onTimeUpdate={handleVideoTimeUpdate}
@@ -184,7 +187,7 @@ const StoryViewer = ({ storyGroup, currentUserId, onClose }) => {
           </div>
         )}
         {currentStory.musicURL && currentStory.type !== 'audio' && (
-          <audio src={currentStory.musicURL} autoPlay loop style={{ display: 'none' }} />
+          <audio src={musicSrc} autoPlay loop style={{ display: 'none' }} />
         )}
         {currentStory.caption && <div className="story-caption">{currentStory.caption}</div>}
       </div>

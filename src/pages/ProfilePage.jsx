@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { getNetNotice, setNetNotice, getNotifyPreview, setNotifyPreview } from '../services/nativeNotify.js'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
 import { isRowShown, setRowShown } from '../services/rowPrefs.js'
+import { RINGTONES, getRingtoneId, setRingtoneId, previewRingtone, saveCustomRingtone, removeCustomRingtone, getCustomRingtoneName, unlockAudio } from '../services/ringtoneService.js'
 import { checkAnnouncer } from '../services/announceService.js'
 import { getGlass, saveGlass, TEXT_SCALES, getTextScale, saveTextScale, getAnim, saveAnim } from '../services/themeService.js'
 import { registerUsername, releaseUsername, lookupUserByUsername } from '../services/contactsService.js'
@@ -46,6 +47,9 @@ const ProfilePage = ({ onClose }) => {
   const [showTheme, setShowTheme] = useState(false)
   const [page, setPage] = useState(null)
   const [dev, setDev] = useState(false)
+  const [ring, setRing] = useState(getRingtoneId())
+  const [customName, setCustomName] = useState(getCustomRingtoneName())
+  const ringFileRef = useRef(null)
   const [showLyra, setShowLyra] = useState(isRowShown('lyra'))
   const [showHub, setShowHub] = useState(isRowShown('hub'))
   const [preview, setPreviewState] = useState(getNotifyPreview())
@@ -183,6 +187,29 @@ const ProfilePage = ({ onClose }) => {
     ),
     notifications: (
       <>
+        <Card title="Call ringtone" hint="Pick the sound you hear when someone calls you while Amiko is open. Tap a tone to hear it.">
+          <div className="ring-list">
+            {RINGTONES.map((r) => (
+              <button key={r.id} type="button" className={`ring-item ${ring === r.id ? 'on' : ''}`} onClick={() => { unlockAudio(); setRing(r.id); setRingtoneId(r.id); previewRingtone(r.id) }}>
+                <span>{ring === r.id ? '●' : '○'}</span><b>{r.name}</b><i>▶</i>
+              </button>
+            ))}
+            <button type="button" className={`ring-item ${ring === 'custom' ? 'on' : ''}`} disabled={!customName} onClick={() => { unlockAudio(); setRing('custom'); setRingtoneId('custom'); previewRingtone('custom') }}>
+              <span>{ring === 'custom' ? '●' : '○'}</span><b>🎵 {customName || 'My music (none picked yet)'}</b><i>▶</i>
+            </button>
+          </div>
+          <input ref={ringFileRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={async (e) => {
+            const f = e.target.files[0]; e.target.value = ''
+            if (!f) return
+            if (await saveCustomRingtone(f)) { setCustomName(getCustomRingtoneName()); setRing('custom'); previewRingtone('custom'); toast.success('Your music is now your ringtone 🎵') }
+            else toast.error('Pick an audio file under 20 MB')
+          }} />
+          <div className="set-row-btns">
+            <button type="button" className="set-chip-btn" onClick={() => ringFileRef.current?.click()}>🎵 {customName ? 'Change my music' : 'Use my own music'}</button>
+            {customName && <button type="button" className="set-chip-btn" onClick={async () => { await removeCustomRingtone(); setCustomName(''); setRing(getRingtoneId()) }}>Remove</button>}
+          </div>
+          {isNativeApp() && <small className="ring-note">When the app is fully closed, the phone plays its own ring sound. Your choice plays while Amiko is open.</small>}
+        </Card>
         <Card title="Fix and test">
           <button type="button" className="auth-submit-btn" onClick={() => setShowDoctor(true)}>🩺 Fix notifications</button>
           {isNativeApp() && (
