@@ -3,7 +3,9 @@ package com.teenz.chatroom;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import androidx.activity.result.ActivityResult;
 
 /** Lets the app hand this phone's chat key to the notification service (kept in Android's secure keystore). */
 @CapacitorPlugin(name = "NotifyKeys")
@@ -203,6 +205,84 @@ public class NotifyKeysPlugin extends Plugin {
             } });
         } catch (Throwable t) { /* ignore */ }
         call.resolve();
+    }
+
+    /** let the person pick a song from the phone as the ring for calls that arrive while Amiko is closed */
+    @PluginMethod
+    public void pickRingtone(PluginCall call) {
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            i.setType("audio/*");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(call, i, "ringtonePicked");
+        } catch (Throwable t) { call.reject("picker-failed"); }
+    }
+
+    @ActivityCallback
+    private void ringtonePicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        try {
+            if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) { call.reject("cancelled"); return; }
+            android.content.Context ctx = getContext();
+            android.net.Uri src = result.getData().getData();
+            String name = "My music";
+            try (android.database.Cursor c = ctx.getContentResolver().query(src, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+            } catch (Throwable t) { /* keep default name */ }
+            android.content.SharedPreferences sp = ctx.getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE);
+            android.net.Uri use = src;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                // copy into the phone's Ringtones folder so the system can play it for the call notification
+                String old = sp.getString("ring_uri", null);
+                if (old != null && old.contains("/media/")) { try { ctx.getContentResolver().delete(android.net.Uri.parse(old), null, null); } catch (Throwable t) { /* ignore */ } }
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "Amiko ring - " + name);
+                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg");
+                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_RINGTONES);
+                cv.put(android.provider.MediaStore.Audio.Media.IS_RINGTONE, 1);
+                android.net.Uri out = ctx.getContentResolver().insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);
+                if (out == null) { call.reject("save-failed"); return; }
+                long total = 0;
+                try (java.io.InputStream in = ctx.getContentResolver().openInputStream(src); java.io.OutputStream os = ctx.getContentResolver().openOutputStream(out)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while (in != null && os != null && (n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 25L * 1024 * 1024) { try { ctx.getContentResolver().delete(out, null, null); } catch (Throwable t) { /* ignore */ } call.reject("too-big"); return; }
+                        os.write(buf, 0, n);
+                    }
+                }
+                use = out;
+            } else {
+                try { ctx.getContentResolver().takePersistableUriPermission(src, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Throwable t) { /* ignore */ }
+            }
+            sp.edit().putString("ring_uri", use.toString()).putString("ring_name", name).putString("ring_mode", "custom").apply();
+            com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+            o.put("name", name);
+            call.resolve(o);
+        } catch (Throwable t) { call.reject("ringtone-failed"); }
+    }
+
+    /** mode: "custom" (the picked song) or "default" (the phone's normal ring) */
+    @PluginMethod
+    public void setCallRingtone(PluginCall call) {
+        try {
+            String mode = "custom".equals(call.getString("mode", "default")) ? "custom" : "default";
+            getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE).edit().putString("ring_mode", mode).apply();
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getCallRingtone(PluginCall call) {
+        com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+        try {
+            android.content.SharedPreferences sp = getContext().getSharedPreferences("teenz_notify", android.content.Context.MODE_PRIVATE);
+            o.put("mode", sp.getString("ring_mode", "default"));
+            o.put("name", sp.getString("ring_name", ""));
+        } catch (Throwable t) { /* ignore */ }
+        call.resolve(o);
     }
 
     /** the call screen is up: stop the phone's own ringing notification */

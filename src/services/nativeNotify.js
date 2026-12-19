@@ -119,3 +119,12 @@ export const setNotifyPreview = async (on) => {
   try { localStorage.setItem('teenz_notify_preview', on ? '1' : '0') } catch { /* ignore */ }
   try { await getNativePlugin('NotifyKeys')?.setNotifyPreview?.({ on }) } catch { /* old build */ }
 }
+
+/** Phone app: pick a song as the ring for calls while Amiko is closed. Returns { name } or null if cancelled. */
+export const pickNativeRingtone = async () => {
+  const P = getNativePlugin('NotifyKeys')
+  if (!P?.pickRingtone) throw new Error('This build of the app cannot do that yet. Update the app first.')
+  try { return await P.pickRingtone() } catch (e) { if (/cancel/i.test(e?.message || '')) return null; throw new Error(/too-big/.test(e?.message || '') ? 'That file is too big (max 25 MB)' : 'Could not use that file') }
+}
+export const setNativeRingtoneMode = (mode) => { try { Promise.resolve(getNativePlugin('NotifyKeys')?.setCallRingtone?.({ mode })).catch(() => {}) } catch { /* ignore */ } }
+export const getNativeRingtone = async () => { try { return (await getNativePlugin('NotifyKeys')?.getCallRingtone?.()) || { mode: 'default', name: '' } } catch { return { mode: 'default', name: '' } } }

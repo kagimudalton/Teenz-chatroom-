@@ -56,10 +56,15 @@ public class TeenzMessagingService extends com.capacitorjs.plugins.pushnotificat
     /** Incoming call while the app is closed: rings, vibrates and opens full screen, even over the lock screen. */
     private void showCall(RemoteMessage msg, Map<String, String> data) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        String chId = "incoming_calls_v1";
+        android.content.SharedPreferences rp = getSharedPreferences("teenz_notify", MODE_PRIVATE);
+        String ringUri = "custom".equals(rp.getString("ring_mode", "default")) ? rp.getString("ring_uri", null) : null;
+        android.net.Uri ringSound = ringUri != null ? android.net.Uri.parse(ringUri) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        if (ringUri != null) { try { grantUriPermission("com.android.systemui", ringSound, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Throwable t) { /* ignore */ } }
+        // a channel's sound cannot change once made, so each chosen song gets its own channel
+        String chId = ringUri != null ? "incoming_calls_c" + Math.abs(ringUri.hashCode()) : "incoming_calls_v1";
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(chId) == null) {
-            NotificationChannel ch = new NotificationChannel(chId, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
-            ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder()
+            NotificationChannel ch = new NotificationChannel(chId, ringUri != null ? "Incoming calls (my music)" : "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(ringSound, new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             ch.enableVibration(true);
             ch.setVibrationPattern(new long[] { 0, 800, 600, 800, 600, 800, 600 });

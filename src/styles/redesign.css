@@ -948,3 +948,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .ring-item i{font-style:normal;color:var(--text-muted);font-size:.8rem}
 .ring-item:disabled{opacity:.5}
 .ring-note{display:block;margin-top:10px;color:var(--text-muted);font-size:.78rem;line-height:1.35}
+.ring-sub{margin:14px 0 8px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+
+/* ---- batch72: calm chats (no flicker) ----
+   Many blurred layers + animations that restarted whenever the last message changed made chats flash.
+   Bubbles/bars are now plain (slightly translucent) surfaces; blur stays only on pop-ups and modals. */
+body::before{display:none !important}
+.msg-bubble,.msg-bubble.theirs,.msg-bubble.mine,.msg-date,.date-pill,.msg-day,.chat-header,.msg-input-bar,.chat-main header,.conn-banner,.walk-bar,.typing-bubble{
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.msg-row:last-child .msg-bubble,.msg-bubble-wrap:last-child .msg-bubble,.chat-main>div:not(.conn-banner):not(.walk-bar){animation:none !important}
+.msg-bubble.theirs{background:rgba(var(--panel-rgb),.96)}
+.msg-bubble,.msg-row,.msg-bubble-wrap{will-change:auto}

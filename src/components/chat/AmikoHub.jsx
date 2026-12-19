@@ -5,6 +5,7 @@ import { db } from '../../services/firebase.js'
 import { checkAnnouncer, sendAnnouncement, setRoomPhoto, adminReports, adminResolveReport, adminFind, adminBan, adminUnban, adminMute, adminUnmute, adminStats } from '../../services/announceService.js'
 import { uploadToCloudinary } from '../../services/cloudinaryService.js'
 import { CURRENT_BUILD } from '../../services/updateService.js'
+import { getIceConfig, turnStatus } from '../../services/callService.js'
 import { apiBase } from '../../utils/apiBase.js'
 import { setRowShown } from '../../services/rowPrefs.js'
 import AnnounceBox from './AnnounceBox.jsx'
@@ -92,12 +93,17 @@ const AmikoHub = ({ onClose }) => {
         add(rooms.length ? { from: 'hub', text: 'Tap a room to change its picture:', rooms } : { from: 'hub', text: 'No public rooms found.' })
       } else if (key === 'health') {
         const [a, p, ai] = await Promise.all([ping('/api/announce'), ping('/api/push'), ping('/api/ai')])
-        const turn = !!(import.meta.env.VITE_TURN_API_URL || import.meta.env.VITE_TURN_HOST)
+        let own = false
+        try {
+          const cfg = await getIceConfig()
+          own = (cfg.iceServers || []).some((x) => [].concat(x.urls).some((u) => /^turns?:/.test(u) && !/openrelay\.metered\.ca/.test(u)))
+        } catch { /* leave false */ }
+        const turn = own
         add({ from: 'hub', health: [
           [a.ok && a.data.hasServiceAccount, 'Announce + Firebase key', ''],
           [p.ok && p.data.ok && p.data.firestore === 'ok' && p.data.auth === 'ok', 'Push', p.data.problem || `Firestore ${p.data.firestore || '—'} · Auth ${p.data.auth || '—'}`],
           [!!ai.data.configured, 'Lyra AI key', ai.data.configured ? 'set' : 'missing: add GROQ_API_KEY'],
-          [turn, 'Calls relay (TURN)', turn ? 'in this build' : 'missing in this build'],
+          [turn, 'Calls relay (TURN)', turn ? `your own relay works (${turnStatus()})` : `no relay of your own (${turnStatus()}): far-away calls use a free backup relay that can be slow`],
           [true, `Build ${CURRENT_BUILD}`, ''],
         ] })
       }

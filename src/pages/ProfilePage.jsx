@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { getNetNotice, setNetNotice, getNotifyPreview, setNotifyPreview } from '../services/nativeNotify.js'
+import { pickNativeRingtone, setNativeRingtoneMode, getNativeRingtone, getNetNotice, setNetNotice, getNotifyPreview, setNotifyPreview } from '../services/nativeNotify.js'
 import ThemePicker from '../components/ui/ThemePicker.jsx'
 import { isRowShown, setRowShown } from '../services/rowPrefs.js'
 import { RINGTONES, getRingtoneId, setRingtoneId, previewRingtone, saveCustomRingtone, removeCustomRingtone, getCustomRingtoneName, unlockAudio } from '../services/ringtoneService.js'
@@ -50,6 +50,8 @@ const ProfilePage = ({ onClose }) => {
   const [ring, setRing] = useState(getRingtoneId())
   const [customName, setCustomName] = useState(getCustomRingtoneName())
   const ringFileRef = useRef(null)
+  const [nativeRing, setNativeRing] = useState({ mode: 'default', name: '' })
+  useEffect(() => { if (isNativeApp()) getNativeRingtone().then(setNativeRing) }, [])
   const [showLyra, setShowLyra] = useState(isRowShown('lyra'))
   const [showHub, setShowHub] = useState(isRowShown('hub'))
   const [preview, setPreviewState] = useState(getNotifyPreview())
@@ -208,7 +210,19 @@ const ProfilePage = ({ onClose }) => {
             <button type="button" className="set-chip-btn" onClick={() => ringFileRef.current?.click()}>🎵 {customName ? 'Change my music' : 'Use my own music'}</button>
             {customName && <button type="button" className="set-chip-btn" onClick={async () => { await removeCustomRingtone(); setCustomName(''); setRing(getRingtoneId()) }}>Remove</button>}
           </div>
-          {isNativeApp() && <small className="ring-note">When the app is fully closed, the phone plays its own ring sound. Your choice plays while Amiko is open.</small>}
+          {isNativeApp() && (
+            <>
+              <div className="ring-sub">When Amiko is closed</div>
+              <div className="set-row-btns">
+                <button type="button" className={`set-chip-btn ${nativeRing.mode !== 'custom' ? 'active' : ''}`} onClick={() => { setNativeRingtoneMode('default'); setNativeRing((r) => ({ ...r, mode: 'default' })) }}>Phone's ring</button>
+                <button type="button" className={`set-chip-btn ${nativeRing.mode === 'custom' ? 'active' : ''}`} onClick={async () => {
+                  try { const r = await pickNativeRingtone(); if (r) { setNativeRing({ mode: 'custom', name: r.name }); toast.success('Calls will ring with your music, even when Amiko is closed 🎵') } }
+                  catch (e) { toast.error(e.message) }
+                }}>🎵 {nativeRing.name ? nativeRing.name.slice(0, 22) : 'Pick my music'}</button>
+              </div>
+              <small className="ring-note">The tones above play while Amiko is open. The row above is for calls that arrive when it is closed.</small>
+            </>
+          )}
         </Card>
         <Card title="Fix and test">
           <button type="button" className="auth-submit-btn" onClick={() => setShowDoctor(true)}>🩺 Fix notifications</button>
