@@ -26,7 +26,8 @@ import QuickReplies from './QuickReplies.jsx'
 import MediaPreview from './MediaPreview.jsx'
 import Mascot from '../ui/Mascot.jsx'
 import { loadMedia } from '../../services/e2eeService.js'
-import { enqueueMedia, useOutbox, PendingMedia } from '../../services/outbox.js'
+import { enqueueMedia, useOutbox } from '../../services/outbox.js'
+import PendingMedia from './PendingMedia.jsx'
 import toast from 'react-hot-toast'
 
 const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPinSet, onToggleLock }) => {
