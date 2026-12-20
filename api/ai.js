@@ -56,6 +56,25 @@ const TONES = {
   casual: 'Make it more casual and relaxed, like texting a friend.',
 }
 
+// Providers retire models now and then. If one is refused as "not found", ask the provider what it offers and pick a good chat model.
+const chosen = {}
+const SKIP = /whisper|guard|tts|playai|embed|image|imagen|veo|live|audio|robot|computer|aqa|gemma|distil|vision|transcribe|moderation|safeguard/i
+const PREFER = {
+  groq: [/llama-3\.3-70b/i, /gpt-oss-120b/i, /llama.*70b/i, /gpt-oss-20b/i, /llama.*(8b|instant)/i, /./],
+  gemini: [/flash-lite/i, /flash/i, /pro/i, /./],
+}
+const findModel = async (p) => {
+  try {
+    const r = await fetch(p.models, { headers: { authorization: `Bearer ${p.key}` } })
+    if (!r.ok) return null
+    const j = await r.json()
+    const ids = (j?.data || []).map((m) => String(m.id || '').replace(/^models\//, '')).filter((id) => id && !SKIP.test(id))
+    const stable = ids.filter((id) => !/preview|exp/i.test(id))
+    for (const pool of [stable, ids]) for (const re of PREFER[p.name]) { const hit = pool.find((id) => re.test(id)); if (hit) return hit }
+  } catch { /* ignore */ }
+  return null
+}
+
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
@@ -63,8 +82,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   try {
     const providers = [
-      process.env.GROQ_API_KEY && { name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile' },
-      process.env.GEMINI_API_KEY && { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+      process.env.GROQ_API_KEY && { name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', models: 'https://api.groq.com/openai/v1/models', key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || chosen.groq || 'llama-3.3-70b-versatile' },
+      process.env.GEMINI_API_KEY && { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', models: 'https://generativelanguage.googleapis.com/v1beta/openai/models', key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || chosen.gemini || 'gemini-3.5-flash-lite' },
     ].filter(Boolean)
     if (!providers.length) return res.status(503).json({ error: 'not_configured' })
     const a = ensureInit()
@@ -99,6 +118,21 @@ export default async function handler(req, res) {
           body: JSON.stringify({ model: p.model, max_tokens: isRewrite ? 300 : 500, temperature: isRewrite ? 0.6 : 0.7, messages: [{ role: 'system', content: system }, ...msgs] }),
         })
         lastStatus = r.status
+        if (r.status === 404 && !p.retried) {
+          // the model was retired: find one that works and try once more
+          p.retried = true
+          const m = await findModel(p)
+          if (m && m !== p.model) {
+            chosen[p.name] = m
+            const r2 = await fetch(p.url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` }, body: JSON.stringify({ model: m, max_tokens: isRewrite ? 300 : 500, temperature: isRewrite ? 0.6 : 0.7, messages: [{ role: 'system', content: system }, ...msgs] }) })
+            lastStatus = r2.status
+            if (r2.ok) {
+              const d2 = await r2.json().catch(() => ({}))
+              reply = String(d2?.choices?.[0]?.message?.content || '').trim()
+              if (reply) break
+            } else { errs.push(`${p.name} ${m} ${r2.status}`); continue }
+          }
+        }
         if (!r.ok) {
           let why = ''
           try { const j = await r.json(); why = String(j?.error?.message || j?.[0]?.error?.message || '').slice(0, 140) } catch { /* ignore */ }
