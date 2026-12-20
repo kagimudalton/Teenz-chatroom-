@@ -1,3 +1,4 @@
+import { getBlob, putBlob } from './blobStore.js'
 import { collection, doc, getDoc, getDocs, setDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase.js'
 import * as C from './e2eeCore.js'
@@ -186,6 +187,8 @@ export const loadMedia = (msg) => {
   if (mediaUrls.has(id)) return Promise.resolve(mediaUrls.get(id))
   if (mediaJobs.has(id)) return mediaJobs.get(id)
   const job = (async () => {
+    // already opened once on this phone: use the saved copy (works with no internet)
+    try { const saved = await getBlob(`d:enc:${id}`); if (saved?.blob) { const u = URL.createObjectURL(saved.blob); mediaUrls.set(id, u); return u } } catch { /* ignore */ }
     const buffers = []
     for (const u of msg.media.urls) {
       const r = await fetch(u)
@@ -193,6 +196,7 @@ export const loadMedia = (msg) => {
       buffers.push(await r.arrayBuffer())
     }
     const blob = await C.decryptFile(msg.media, buffers)
+    if (!msg.viewOnce && blob.size <= 40 * 1024 * 1024) putBlob(`d:enc:${id}`, blob, { kind: 'chat' })
     const url = URL.createObjectURL(blob)
     mediaUrls.set(id, url)
     return url

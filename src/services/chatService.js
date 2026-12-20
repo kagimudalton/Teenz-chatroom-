@@ -136,7 +136,7 @@ export const sendMediaMessage = async (conversationId, senderId, receiverId, fil
   if (file.size > (MAX_BYTES[type] || MAX_BYTES.image)) throw new Error(`This ${type} is too big for a private chat (limit ${Math.round((MAX_BYTES[type] || MAX_BYTES.image) / 1048576)} MB).`)
   let media
   try { media = await encryptAndUploadFile(file, onProgress) }
-  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : 'Could not upload the private file. Check your connection and try again.') }
+  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : `Could not upload the private file (${String(e.message || 'unknown').slice(0, 90)}). Check your connection and try again.`) }
   const enc = await tryLock(conversationId, senderId, receiverId, { media, replyText: replyingTo?.type === 'text' ? (replyingTo.text || '') : null })
   const sent = await sendMessage(conversationId, { senderId, receiverId, type, text: null, mediaURL: null, enc, replyTo: buildReplyTo(replyingTo, true), disappearingDuration, viewOnce: vo })
   if (!viewOnce) { try { seedMedia(sent.messageId, URL.createObjectURL(file)) } catch { /* ignore */ } }

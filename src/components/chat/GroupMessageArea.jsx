@@ -2,11 +2,12 @@ import Ico from '../ui/Ico.jsx'
 import RewriteChip from './RewriteChip.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
-import { subscribeToGroupMessages, sendGroupMessage, sendGroupMediaMessage, sendGroupStickerMessage, markGroupAsRead, setGroupDisappearingDuration, setGroupTypingStatus, subscribeToGroupTyping, leaveGroup } from '../../services/groupService.js'
+import { subscribeToGroupMessages, sendGroupMessage, sendGroupStickerMessage, markGroupAsRead, setGroupDisappearingDuration, setGroupTypingStatus, subscribeToGroupTyping, leaveGroup } from '../../services/groupService.js'
 import { checkImageNSFW } from '../../services/moderationService.js'
 import { useWallpaper } from '../../hooks/useWallpaper.js'
 import { applyWallpaper } from '../../utils/applyWallpaper.js'
 import LazyVideo from './LazyVideo.jsx'
+import { CachedImg, CachedVideo } from './CachedMedia.jsx'
 import { formatTime, isEmojiOnly } from '../../utils/helpers.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
 import FullscreenViewer from '../ui/FullscreenViewer.jsx'
@@ -25,6 +26,7 @@ import QuickReplies from './QuickReplies.jsx'
 import MediaPreview from './MediaPreview.jsx'
 import Mascot from '../ui/Mascot.jsx'
 import { loadMedia } from '../../services/e2eeService.js'
+import { enqueueMedia, useOutbox, PendingMedia } from '../../services/outbox.js'
 import toast from 'react-hot-toast'
 
 const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPinSet, onToggleLock }) => {
@@ -37,6 +39,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const [showEmoji, setShowEmoji] = useState(false)
   const [othersTyping, setOthersTyping] = useState(false)
   const typingTimeoutRef = useRef(null)
+  const typingOnRef = useRef(false)
   const [showMenu, setShowMenu] = useState(false)
   const [showMediaMenu, setShowMediaMenu] = useState(false)
   const [showPlan, setShowPlan] = useState(false)
@@ -57,6 +60,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     finally { setVideoBusy((b) => ({ ...b, [msg.id]: false })) }
   }
   const bottomRef = useRef(null)
+  const queuedMedia = useOutbox(group.id)
   const messagesContainerRef = useRef(null)
   const { wallpaper } = useWallpaper(group.id)
   useEffect(() => { applyWallpaper(messagesContainerRef.current?.closest('.message-area'), wallpaper) }, [wallpaper])
@@ -97,6 +101,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     const msgText = text
     setText('')
     setTextSelection({ start: 0, end: 0 })
+    typingOnRef.current = false
     setGroupTypingStatus(group.id, user.uid, false).catch(() => {})
     try {
       warnMissing(await sendGroupMessage(group.id, user.uid, userProfile?.username || 'User', msgText, 'text', null, null, group.disappearingDuration))
@@ -115,11 +120,12 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
   const handleTyping = (e) => {
     setText(e.target.value)
     if (!group?.id || !user?.uid) return
-    setGroupTypingStatus(group.id, user.uid, true).catch(() => {})
+    if (!typingOnRef.current) { typingOnRef.current = true; setGroupTypingStatus(group.id, user.uid, true).catch(() => {}) }
     clearTimeout(typingTimeoutRef.current)
     typingTimeoutRef.current = setTimeout(() => {
+      typingOnRef.current = false
       setGroupTypingStatus(group.id, user.uid, false).catch(() => {})
-    }, 2000)
+    }, 2500)
   }
 
   const handleTextSelect = (e) => {
@@ -156,14 +162,17 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     setSending(true)
     setShowMediaMenu(false)
     try {
+      let unchecked = false
       if (type === 'image') {
-        const { flagged } = await checkImageNSFW(file)
-        if (flagged) {
-          toast.error("This image can't be sent — it looks like it may contain explicit content.")
-          return
-        }
+        try {
+          const { flagged } = await checkImageNSFW(file)
+          if (flagged) {
+            toast.error("This image can't be sent — it looks like it may contain explicit content.")
+            return
+          }
+        } catch { unchecked = true }
       }
-      warnMissing(await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, type, group.disappearingDuration))
+      await enqueueMedia({ scope: 'group', groupId: group.id, uid: user.uid, senderName: userProfile?.username || 'User', type, disappearing: group.disappearingDuration || null, unchecked }, file)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -185,7 +194,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
     setSending(true)
     setShowRecorder(false)
     try {
-      warnMissing(await sendGroupMediaMessage(group.id, user.uid, userProfile?.username || 'User', file, 'audio', group.disappearingDuration))
+      await enqueueMedia({ scope: 'group', groupId: group.id, uid: user.uid, senderName: userProfile?.username || 'User', type: 'audio', disappearing: group.disappearingDuration || null }, file)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -287,13 +296,13 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
                       {msg.type === 'text' && isPlan(msg.text) && <PlanCard msg={msg} text={msg.text} collectionPath={`groups/${group.id}/messages`} myUid={user.uid} isMine={msg.senderId === user.uid} onCounter={setCounterPlan} />}
                       {msg.type === 'text' && !isPlan(msg.text) && <p className={`msg-text ${isEmojiOnly(msg.text) ? 'emoji-only' : ''}`}><FormattedText text={msg.text} /></p>}
                       {msg.type === 'image' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>}
-                      {msg.type === 'image' && !(msg.media && !msg.mediaURL) && <img src={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
+                      {msg.type === 'image' && !(msg.media && !msg.mediaURL) && <CachedImg url={msg.mediaURL} className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />}
                       {msg.type === 'video' && msg.media && !msg.mediaURL && !videoUrls[msg.id] && (
                         <button type="button" className="msg-media-loading" disabled={!!videoBusy[msg.id]} onClick={(e) => { e.stopPropagation(); handleLoadVideo(msg) }} style={{ padding: '22px 18px', borderRadius: 14, background: 'rgba(255,255,255,.1)' }}>
                           {videoBusy[msg.id] ? '🔒 Unlocking video…' : `▶ Tap to play video (${Math.max(1, Math.round((msg.media.size || 0) / 1048576))} MB)`}
                         </button>
                       )}
-                      {msg.type === 'video' && !(msg.media && !msg.mediaURL && !videoUrls[msg.id]) && <LazyVideo src={msg.mediaURL || videoUrls[msg.id]} className="msg-video" />}
+                      {msg.type === 'video' && !(msg.media && !msg.mediaURL && !videoUrls[msg.id]) && (msg.mediaURL ? <CachedVideo url={msg.mediaURL} className="msg-video" /> : <LazyVideo src={videoUrls[msg.id]} className="msg-video" />)}
                       {msg.type === 'audio' && msg.media && !msg.mediaURL && <div className="msg-media-loading" style={{ padding: '14px 18px', opacity: .8 }}>🔒 Opening voice message…</div>}
                       {msg.type === 'audio' && !(msg.media && !msg.mediaURL) && <VoiceMessagePlayer mediaURL={msg.mediaURL} />}
                       {msg.type === 'sticker' && (
@@ -311,6 +320,7 @@ const GroupMessageArea = ({ group, onBackToSidebar, onExitChat, isLocked, hasPin
             </div>
           ))
         }
+        {queuedMedia.map((it) => <PendingMedia key={it.id} it={it} />)}
         <div ref={bottomRef} />
       </div>
 

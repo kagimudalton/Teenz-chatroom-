@@ -14,7 +14,7 @@ export const askAmikoAI = async (messages, opts = {}) => {
   if (res.status === 503 || data.error === 'not_configured') throw new Error('off')
   if (data.error === 'busy') throw new Error('busy')
   if (res.status === 429) throw new Error('limit')
-  if (!res.ok) throw new Error(data.error || `Server error ${res.status}`)
+  if (!res.ok) throw new Error((data.error || `Server error ${res.status}`) + (data.detail ? ` (${data.detail})` : ''))
   return data
 }
 
@@ -26,7 +26,7 @@ export const rewriteWithLyra = async (text, tone) => {
   if (res.status === 503 || data.error === 'not_configured') throw new Error('Lyra is not switched on yet')
   if (data.error === 'busy') throw new Error('Lyra is busy, try again in a minute')
   if (res.status === 429) throw new Error("You've used today's Lyra messages")
-  if (!res.ok) throw new Error(data.error || 'Lyra could not do that')
+  if (!res.ok) throw new Error((data.error || 'Lyra could not do that') + (data.detail ? ` (${data.detail})` : ''))
   return data.reply
 }
 export const askLyraAbout = (prompt, mode = 'reply') => window.dispatchEvent(new CustomEvent('amiko:lyra', { detail: { prompt, mode } }))

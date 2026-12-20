@@ -38,10 +38,11 @@ export const cacheStoryMedia = (groups) => {
 }
 
 export const pruneMediaCache = async () => {
-  const items = (await listBlobs()).filter((i) => String(i.key).startsWith('m:'))
+  const items = (await listBlobs()).filter((i) => /^(m|d):/.test(String(i.key)))
   const now = Date.now()
-  for (const i of items) if (now - i.t > KEEP_MS) await delBlob(i.key)
-  let left = items.filter((i) => now - i.t <= KEEP_MS).sort((a, b) => a.t - b.t)
+  const keep = (i) => now - i.t <= (String(i.key).startsWith('d:') ? 14 * 24 * 3600 * 1000 : KEEP_MS)
+  for (const i of items) if (!keep(i)) await delBlob(i.key)
+  let left = items.filter(keep).sort((a, b) => a.t - b.t)
   let total = left.reduce((n, i) => n + (i.size || 0), 0)
   while (total > MAX_TOTAL && left.length) { const o = left.shift(); total -= o.size || 0; await delBlob(o.key) }
 }
@@ -55,6 +56,39 @@ export const useCachedUrl = (url) => {
     let dead = false
     let obj = null
     getBlob(`m:${url}`).then((r) => { if (r?.blob && !dead) { obj = URL.createObjectURL(r.blob); setSrc(obj) } })
+    return () => { dead = true; if (obj) URL.revokeObjectURL(obj) }
+  }, [url])
+  return src
+}
+
+// Photos and videos people send you in chats are kept on the phone too, so they still open with no internet.
+const CHAT_MAX = 40 * 1024 * 1024
+const chatSaving = new Set()
+export const saveChatMedia = async (url) => {
+  if (!url || chatSaving.has(url)) return
+  chatSaving.add(url)
+  try {
+    if (navigator.onLine === false || navigator.connection?.saveData) return
+    if (await getBlob(`d:${url}`)) return
+    const res = await fetch(url, { mode: 'cors' })
+    if (!res.ok) return
+    const blob = await res.blob()
+    if (blob.size && blob.size <= CHAT_MAX) await putBlob(`d:${url}`, blob, { kind: 'chat' })
+  } catch { /* streams normally */ } finally { chatSaving.delete(url) }
+}
+
+/** Shows the saved copy when there is one (works offline); otherwise the web address, and saves it for next time. */
+export const useChatMedia = (url) => {
+  const [src, setSrc] = useState(url)
+  useEffect(() => {
+    setSrc(url)
+    if (!url) return
+    let dead = false
+    let obj = null
+    getBlob(`d:${url}`).then((r) => {
+      if (dead) return
+      if (r?.blob) { obj = URL.createObjectURL(r.blob); setSrc(obj) } else saveChatMedia(url)
+    })
     return () => { dead = true; if (obj) URL.revokeObjectURL(obj) }
   }, [url])
   return src

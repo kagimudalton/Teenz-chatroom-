@@ -7,8 +7,9 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useMessages } from '../../hooks/useMessages.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useWallpaper } from '../../hooks/useWallpaper.js'
-import { sendTextMessage, sendMediaMessage, sendStickerMessage, editMessage, EDIT_WINDOW_MS, setTypingStatus, subscribeToTyping, setDisappearingDuration, deleteMessageForUser, deleteMessageForEveryone, pinMessage, unpinMessage, setConversationMuted, clearChatHistory, openViewOnceMessage } from '../../services/chatService.js'
+import { sendTextMessage, sendStickerMessage, editMessage, EDIT_WINDOW_MS, setTypingStatus, subscribeToTyping, setDisappearingDuration, deleteMessageForUser, deleteMessageForEveryone, pinMessage, unpinMessage, setConversationMuted, clearChatHistory, openViewOnceMessage } from '../../services/chatService.js'
 import { checkImageNSFW } from '../../services/moderationService.js'
+import { enqueueMedia, useOutbox, PendingMedia } from '../../services/outbox.js'
 import { subscribeToUserStatus, formatLastSeen, reportUser, blockUser, unblockUser } from '../../services/userService.js'
 import { formatTime, getStatusIcon, isEmojiOnly } from '../../utils/helpers.js'
 import UserAvatar from '../ui/UserAvatar.jsx'
@@ -20,6 +21,7 @@ import StickerPicker, { StickerView } from './StickerPicker.jsx'
 import FormattingToolbar from './FormattingToolbar.jsx'
 import ReportReasonPicker from './ReportReasonPicker.jsx'
 import LazyVideo from './LazyVideo.jsx'
+import { CachedImg, CachedVideo } from './CachedMedia.jsx'
 import AudioRecorder from './AudioRecorder.jsx'
 import { ensureAlarmPermissions, setScreenSecure } from '../../services/nativeNotify.js'
 import PlanCard from './PlanCard.jsx'
@@ -50,6 +52,9 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const { nameOf, isContact } = useContacts()
   const { user, refreshProfile } = useAuth()
   const { messages, loading, bottomRef } = useMessages(conversationId)
+  const queuedMedia = useOutbox(conversationId)
+  useEffect(() => { if (queuedMedia.length) setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60) }, [queuedMedia.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const slimReply = (r) => (r ? { messageId: r.messageId || r.id || null, id: r.id || null, senderId: r.senderId || null, type: r.type || 'text', text: r.type === 'text' ? (r.text || '') : null } : null)
   const { wallpaper, hasOwnWallpaper, updateWallpaper } = useWallpaper(conversationId)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -128,6 +133,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
   const textareaRef = useRef(null)
   const messagesContainerRef = useRef(null)
   const typingTimeoutRef = useRef(null)
+  const typingOnRef = useRef(false)
 
   useEffect(() => {
     if (!otherUser?.uid) return
@@ -150,11 +156,13 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
 
   const handleTyping = (e) => {
     setText(e.target.value)
-    setTypingStatus(conversationId, user.uid, true).catch(() => {})
+    // write "typing" once, not on every key press (every write re-drew the whole chat and list)
+    if (!typingOnRef.current) { typingOnRef.current = true; setTypingStatus(conversationId, user.uid, true).catch(() => {}) }
     clearTimeout(typingTimeoutRef.current)
     typingTimeoutRef.current = setTimeout(() => {
+      typingOnRef.current = false
       setTypingStatus(conversationId, user.uid, false).catch(() => {})
-    }, 2000)
+    }, 2500)
   }
 
   const handleTextSelect = (e) => {
@@ -189,6 +197,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     setText('')
     setReplyingTo(null)
     setTextSelection({ start: 0, end: 0 })
+    typingOnRef.current = false
     setTypingStatus(conversationId, user.uid, false).catch(() => {})
     try {
       await sendTextMessage(conversationId, user.uid, otherUser.uid, msgText, replyingTo, disappearingDuration)
@@ -239,14 +248,17 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     const activeReply = replyingTo
     setReplyingTo(null)
     try {
+      let unchecked = false
       if (type === 'image') {
-        const { flagged } = await checkImageNSFW(file)
-        if (flagged) {
-          toast.error("This image can't be sent — it looks like it may contain explicit content.")
-          return
-        }
+        try {
+          const { flagged } = await checkImageNSFW(file)
+          if (flagged) {
+            toast.error("This image can't be sent — it looks like it may contain explicit content.")
+            return
+          }
+        } catch { unchecked = true }
       }
-      await sendMediaMessage(conversationId, user.uid, otherUser.uid, file, type, null, activeReply, disappearingDuration, sendViewOnce)
+      await enqueueMedia({ scope: 'dm', convId: conversationId, uid: user.uid, receiverId: otherUser.uid, type, reply: slimReply(activeReply), disappearing: disappearingDuration, viewOnce: sendViewOnce, unchecked }, file)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -276,7 +288,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
     const activeReply = replyingTo
     setReplyingTo(null)
     try {
-      await sendMediaMessage(conversationId, user.uid, otherUser.uid, file, 'audio', null, activeReply, disappearingDuration)
+      await enqueueMedia({ scope: 'dm', convId: conversationId, uid: user.uid, receiverId: otherUser.uid, type: 'audio', reply: slimReply(activeReply), disappearing: disappearingDuration }, file)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -663,7 +675,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                         <div className="msg-media-loading" style={{ padding: '28px 18px', opacity: .8 }}>🔒 Opening photo…</div>
                       )}
                       {!msg.viewOnce && msg.type === 'image' && !(msg.media && !msg.mediaURL) && (
-                        <img src={msg.mediaURL} alt="Shared" className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />
+                        <CachedImg url={msg.mediaURL} alt="Shared" className="msg-image" loading="lazy" onClick={(e) => { e.stopPropagation(); setFullscreenMedia({ url: msg.mediaURL, type: 'image' }) }} />
                       )}
                   {!msg.viewOnce && msg.type === 'video' && msg.media && !msg.mediaURL && !videoUrls[msg.id] && (
                     <button type="button" className="msg-media-loading" disabled={!!videoBusy[msg.id]} onClick={(e) => { e.stopPropagation(); handleLoadVideo(msg) }} style={{ padding: '22px 18px', borderRadius: 14, background: 'rgba(255,255,255,.1)' }}>
@@ -671,7 +683,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
                     </button>
                   )}
                   {!msg.viewOnce && msg.type === 'video' && !(msg.media && !msg.mediaURL && !videoUrls[msg.id]) && (
-                    <LazyVideo src={msg.mediaURL || videoUrls[msg.id]} className="msg-video" />
+                    (msg.mediaURL ? <CachedVideo url={msg.mediaURL} className="msg-video" /> : <LazyVideo src={videoUrls[msg.id]} className="msg-video" />)
                   )}
                   {msg.type === 'audio' && msg.media && !msg.mediaURL && (
                     <div className="msg-media-loading" style={{ padding: '14px 18px', opacity: .8 }}>🔒 Opening voice message…</div>
@@ -705,6 +717,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
             ))}
           </div>
         ))}
+        {queuedMedia.map((it) => <PendingMedia key={it.id} it={it} />)}
         {otherTyping && <div className="typing-bubble" aria-label="typing"><i /><i /><i /></div>}
         <div ref={bottomRef} />
       </div>

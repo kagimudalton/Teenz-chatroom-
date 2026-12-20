@@ -21,7 +21,7 @@ const RewriteChip = ({ text, onApply }) => {
           {TONES.map(([k, ic, l]) => <button key={k} type="button" disabled={busy} onClick={() => go(k)}><i>{ic}</i>{l}</button>)}
         </div>
       )}
-      <button type="button" className="rw-pill" onClick={() => setOpen((v) => !v)}>{busy ? '✨ Thinking…' : '✨ Improve with Lyra'}</button>
+      <button type="button" className="rw-pill" aria-label="Improve with Lyra" title="Improve with Lyra" onClick={() => setOpen((v) => !v)}>{busy ? '…' : '✨'}</button>
     </div>
   )
 }

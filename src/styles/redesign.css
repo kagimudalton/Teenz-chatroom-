@@ -959,3 +959,21 @@ body::before{display:none !important}
 .msg-row:last-child .msg-bubble,.msg-bubble-wrap:last-child .msg-bubble,.chat-main>div:not(.conn-banner):not(.walk-bar){animation:none !important}
 .msg-bubble.theirs{background:rgba(var(--panel-rgb),.96)}
 .msg-bubble,.msg-row,.msg-bubble-wrap{will-change:auto}
+
+/* ---- batch72: media waiting to send ---- */
+.pending-media .msg-bubble{position:relative;overflow:hidden}
+.pending-media .msg-image,.pending-media .msg-video{opacity:.72;filter:saturate(.8)}
+.pending-tag{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;font-size:.74rem;opacity:.85}
+.pending-tag button{margin-left:auto;background:none;border:0;color:inherit;text-decoration:underline;font-size:.74rem;cursor:pointer}
+
+/* ---- batch73: chat-list status ring was squeezed to 46px, so the photo stuck out on the right ---- */
+.conv-avatar-wrap > .story-ring{box-sizing:border-box!important;width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;max-width:52px!important;max-height:52px!important;padding:3px!important;display:flex!important;align-items:center;justify-content:center;border-radius:50%!important}
+.conv-avatar-wrap > .story-ring-none{box-sizing:border-box!important;width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;max-width:52px!important;max-height:52px!important;padding:3px!important;display:flex!important;align-items:center;justify-content:center;border-radius:50%!important;background:none!important}
+.conv-avatar-wrap > .story-ring > *,.conv-avatar-wrap > .story-ring-none > *{flex-shrink:0}
+.conv-avatar-wrap .online-dot{right:4px;bottom:4px}
+
+/* ---- batch73: Lyra ✨ button sits beside the send button instead of floating over the text ---- */
+.rw-wrap{position:relative!important;right:auto!important;bottom:auto!important;flex-shrink:0;order:5;align-self:flex-end;display:block}
+.rw-pill{width:38px;height:38px;padding:0!important;border-radius:50%;font-size:1.05rem;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(108,77,255,.4)}
+.rw-menu{position:absolute;right:0;bottom:calc(100% + 10px);width:max-content}
+.msg-input-bar .send{order:6}

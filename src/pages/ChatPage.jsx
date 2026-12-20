@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useConversations } from '../hooks/useConversations.js'
 import { useGroups } from '../hooks/useGroups.js'
+import { startOutbox } from '../services/outbox.js'
 import { useListPreviews } from '../hooks/useListPreviews.js'
 import { previewFor } from '../services/listPreview.js'
 import { useCall } from '../hooks/useCall.js'
@@ -78,6 +79,7 @@ const ChatPage = () => {
     return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock) }
   }, [])
   const { storiesByUser } = useStories()
+  useEffect(() => { startOutbox() }, [])
   const [seenTick, setSeenTick] = useState(0)
   useEffect(() => { const h = () => setSeenTick((n) => n + 1); window.addEventListener('teenz-story-seen', h); return () => window.removeEventListener('teenz-story-seen', h) }, [])
   const [statusGroup, setStatusGroup] = useState(null)

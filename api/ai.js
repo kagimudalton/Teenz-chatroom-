@@ -73,7 +73,7 @@ export default async function handler(req, res) {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
     const isRewrite = b.task === 'rewrite'
     const msgsIn = isRewrite ? [{ role: 'user', content: String(b.text || '').slice(0, 1200) }] : b.messages
-    const msgs = (Array.isArray(msgsIn) ? b.messages : []).slice(-12)
+    const msgs = (Array.isArray(msgsIn) ? msgsIn : []).slice(-12)
       .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) }))
       .filter((m) => m.content.trim())
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'Send a message first' })
@@ -90,6 +90,7 @@ export default async function handler(req, res) {
       ? `You rewrite text messages. ${TONES[b.tone] || TONES.fix} Keep the meaning and the language of the original. Reply with ONLY the rewritten message, no quotes, no explanation.`
       : `${SYSTEM}\n${MODES[b.mode] || MODES.chill}${nm ? `\nThe user's name is ${nm}; use it only now and then.` : ''}\nAnswer in the language the user writes in.`
     let reply = '', lastStatus = 0
+    const errs = []
     for (const p of providers) {
       try {
         const r = await fetch(p.url, {
@@ -98,13 +99,18 @@ export default async function handler(req, res) {
           body: JSON.stringify({ model: p.model, max_tokens: isRewrite ? 300 : 500, temperature: isRewrite ? 0.6 : 0.7, messages: [{ role: 'system', content: system }, ...msgs] }),
         })
         lastStatus = r.status
-        if (!r.ok) continue
+        if (!r.ok) {
+          let why = ''
+          try { const j = await r.json(); why = String(j?.error?.message || j?.[0]?.error?.message || '').slice(0, 140) } catch { /* ignore */ }
+          errs.push(`${p.name} ${r.status}${why ? ': ' + why : ''}`)
+          continue
+        }
         const data = await r.json().catch(() => ({}))
         reply = String(data?.choices?.[0]?.message?.content || '').trim()
         if (reply) break
-      } catch { /* try the next provider */ }
+      } catch (e) { errs.push(`${p.name}: ${String(e?.message || e).slice(0, 80)}`) }
     }
-    if (!reply) return res.status(lastStatus === 429 ? 429 : 502).json({ error: lastStatus === 429 ? 'busy' : 'AI service is not answering right now' })
+    if (!reply) return res.status(lastStatus === 429 ? 429 : 502).json({ error: lastStatus === 429 ? 'busy' : 'AI service is not answering right now', detail: errs.join(' | ') })
     await ref.set({ count: used + 1, uid, day, updatedAt: a.FieldValue.serverTimestamp() }, { merge: true })
     return res.json({ reply: reply || '…', left: Math.max(0, limit - used - 1) })
   } catch (e) {

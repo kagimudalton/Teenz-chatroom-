@@ -35,7 +35,7 @@ const Lyra = ({ onClose, seed }) => {
       setList(done); saveAiChat(user.uid, done)
     } catch (e) {
       setList(next)
-      setNote(e.message === 'off' ? 'Lyra is not switched on yet. The app owner still needs to add a free AI key.' : e.message === 'busy' ? 'Lyra is very busy right now. Try again in a minute 💜' : e.message === 'limit' ? "You've used today's Lyra messages. Come back tomorrow 💜" : 'Could not reach Lyra. Check your connection and try again.')
+      setNote(e.message === 'off' ? 'Lyra is not switched on yet. The app owner still needs to add a free AI key.' : e.message === 'busy' ? 'Lyra is very busy right now. Try again in a minute 💜' : e.message === 'limit' ? "You've used today's Lyra messages. Come back tomorrow 💜" : (e.message && e.message !== 'Failed to fetch' ? `Lyra hit a problem: ${e.message}` : 'Could not reach Lyra. Check your connection and try again.'))
     } finally { setBusy(false) }
   }
 
