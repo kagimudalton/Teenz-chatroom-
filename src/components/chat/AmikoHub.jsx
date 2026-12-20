@@ -83,7 +83,7 @@ const AmikoHub = ({ onClose }) => {
       if (key === 'people') { const r = await checkAnnouncer(); add({ from: 'hub', text: `👥 ${r.users ?? '?'} people receive your announcements.` }) }
       else if (key === 'stats') {
         const r = await adminStats(); const n = (v) => (v == null ? 'n/a' : v)
-        add({ from: 'hub', stats: [['👥', 'People', n(r.users)], ['🟢', 'Online now', n(r.online)], ['🆕', 'Joined today', n(r.newToday)], ['📅', 'This week', n(r.newWeek)], ['💬', 'Messages 24h', n(r.messages24h)], ['⭕', 'Statuses 24h', n(r.statuses24h)], ['✨', 'Lyra today', n(r.aiToday)], ['🚩', 'Open reports', n(r.pendingReports)], ['🚫', 'Banned', n(r.banned)]], note: r.messages24hErr ? `Messages count needs setup: ${r.messages24hErr}` : '' })
+        add({ from: 'hub', stats: [['👥', 'People', n(r.users)], ['🟢', 'Online now', n(r.online)], ['🆕', 'Joined today', n(r.newToday)], ['📅', 'This week', n(r.newWeek)], ['💬', 'Messages 24h', n(r.messages24h)], ['⭕', 'Statuses 24h', n(r.statuses24h)], ['✨', 'Lyra today', n(r.aiToday)], ['🚩', 'Open reports', n(r.pendingReports)], ['🚫', 'Banned', n(r.banned)]], note: r.messages24hErr ? 'The message count could not be worked out just now. Try again in a moment.' : 'Online = open in the app within the last 2½ minutes.' })
       } else if (key === 'reports') {
         const { items } = await adminReports()
         add(items.length ? { from: 'hub', text: `🚩 ${items.length} open report${items.length > 1 ? 's' : ''}`, reports: items } : { from: 'hub', text: '🎉 No open reports.' })

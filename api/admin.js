@@ -98,11 +98,27 @@ export default async function handler(req, res) {
       await tryCount('users', () => count(db.collection('users')))
       await tryCount('newToday', () => count(db.collection('users').where('createdAt', '>=', T(day))))
       await tryCount('newWeek', () => count(db.collection('users').where('createdAt', '>=', T(week))))
-      await tryCount('online', () => count(db.collection('users').where('isOnline', '==', true)))
+      // "online" = flagged online AND checked in within the last 2.5 minutes (apps that were closed abruptly stay flagged forever)
+      await tryCount('online', async () => {
+        const snap = await db.collection('users').where('isOnline', '==', true).select('lastSeen').limit(3000).get()
+        const fresh = Date.now() - 150 * 1000
+        return snap.docs.filter((d) => (d.data().lastSeen?.toMillis?.() || 0) >= fresh).length
+      })
       await tryCount('statuses24h', () => count(db.collection('stories').where('createdAt', '>=', T(day))))
       await tryCount('banned', () => count(db.collection('moderation').where('banned', '==', true)))
       await tryCount('pendingReports', () => count(db.collection('reports').where('status', '==', 'pending')))
-      await tryCount('messages24h', () => count(db.collectionGroup('messages').where('createdAt', '>=', T(day))))
+      await tryCount('messages24h', async () => {
+        // add up the busy chats and groups of the last day (needs no special database index)
+        let total = 0
+        for (const col of ['conversations', 'groups']) {
+          const live = await db.collection(col).where('lastMessageAt', '>=', T(day)).limit(400).get()
+          for (let i = 0; i < live.docs.length; i += 20) {
+            const part = await Promise.all(live.docs.slice(i, i + 20).map((d) => count(d.ref.collection('messages').where('createdAt', '>=', T(day)))))
+            total += part.reduce((x, y) => x + y, 0)
+          }
+        }
+        return total
+      })
       await tryCount('aiToday', async () => { const s = await db.collection('aiUsage').where('day', '==', new Date().toISOString().slice(0, 10)).get(); return s.docs.reduce((n, d) => n + (d.data().count || 0), 0) })
       return res.json(out)
     }
