@@ -108,7 +108,7 @@ export const sendGroupMediaMessage = async (groupId, senderId, senderName, file,
   await lockForGroup(groupId, senderId, g.members || [], { check: 1 }) // fail early, before uploading anything
   let media
   try { media = await encryptAndUploadFile(file) }
-  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? 'The file host refused the private upload. Allow raw uploads for the Cloudinary preset.' : `Could not upload the private file (${String(e.message || 'unknown').slice(0, 90)}). Check your connection and try again.`) }
+  catch (e) { throw new Error(/format|resource|allowed/i.test(e.message || '') ? `The file host refused the private upload. Allow raw uploads for the Cloudinary preset. (${String(e.message || '').slice(0, 110)})` : `Could not upload the private file (${String(e.message || 'unknown').slice(0, 90)}). Check your connection and try again.`) }
   const sent = await sendGroupMessage(groupId, senderId, senderName, null, type, null, null, disappearingDuration, { media })
   try { seedMedia(sent.messageId, URL.createObjectURL(file)) } catch { /* ignore */ }
   return sent
