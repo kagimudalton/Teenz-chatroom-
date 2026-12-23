@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '../../services/firebase.js'
-import { checkAnnouncer, sendAnnouncement, setRoomPhoto, adminReports, adminResolveReport, adminFind, adminBan, adminUnban, adminMute, adminUnmute, adminStats } from '../../services/announceService.js'
+import { checkAnnouncer, sendAnnouncement, setRoomPhoto, adminReports, adminResolveReport, adminFind, adminBan, adminUnban, adminMute, adminUnmute, adminStats, adminCleanup } from '../../services/announceService.js'
 import { uploadToCloudinary } from '../../services/cloudinaryService.js'
 import { CURRENT_BUILD } from '../../services/updateService.js'
 import { getIceConfig, turnStatus } from '../../services/callService.js'
@@ -16,7 +16,7 @@ const LOG = 'amiko_hub_log'
 const MENU = [
   ['stats', '📊', 'Stats'], ['reports', '🚩', 'Reports'], ['people', '👥', 'People'],
   ['find', '🔎', 'Find person'], ['post', '📣', 'Post as Team'], ['rooms', '🖼️', 'Room pictures'],
-  ['health', '🩺', 'Health check'], ['tour', '🧭', 'App tour'], ['build', '📦', 'Build'],
+  ['health', '🩺', 'Health check'], ['clean', '🧹', 'Clean ghosts'], ['tour', '🧭', 'App tour'], ['build', '📦', 'Build'],
 ]
 
 const ago = (ms) => { if (!ms) return '—'; const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago` }
@@ -91,6 +91,13 @@ const AmikoHub = ({ onClose }) => {
         const snap = await getDocs(query(collection(db, 'groups'), where('creatorId', '==', 'teenz'), where('isPublic', '==', true)))
         const rooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
         add(rooms.length ? { from: 'hub', text: 'Tap a room to change its picture:', rooms } : { from: 'hub', text: 'No public rooms found.' })
+      } else if (key === 'clean') {
+        const r = await adminCleanup(false)
+        if (!r.ghosts && !r.usernames) { add({ from: 'hub', text: '✨ Nothing to clean: no ghost accounts or stale usernames.' }); return }
+        confirm(`🧹 Found ${r.ghosts} ghost account${r.ghosts === 1 ? '' : 's'} (login deleted, profile left behind) and ${r.usernames} stale username${r.usernames === 1 ? '' : 's'}.\n${r.sample.length ? '\n' + r.sample.join(', ') : ''}\n\nDelete them for good?`, 'Delete', async () => {
+          const d = await adminCleanup(true)
+          return `✅ Removed ${d.ghosts} ghost account${d.ghosts === 1 ? '' : 's'} and ${d.usernames} username${d.usernames === 1 ? '' : 's'}.`
+        }, true)
       } else if (key === 'health') {
         const [a, p, ai] = await Promise.all([ping('/api/announce'), ping('/api/push'), ping('/api/ai')])
         let own = false

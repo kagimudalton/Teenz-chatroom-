@@ -759,7 +759,7 @@ const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, 
       {!isContact(otherUser.uid) && !isBlocked && (
         <div className="save-contact-banner">
           <span>{otherUser.username} isn't in your contacts</span>
-          <button onClick={async () => { try { await saveContact(user.uid, otherUser.uid, ''); toast.success('Contact saved') } catch { toast.error('Could not save') } }}>Save contact</button>
+          <button onClick={async () => { try { await saveContact(user.uid, otherUser.uid, ''); toast.success('Contact saved') } catch (e) { toast.error(e?.code === 'permission-denied' ? 'Could not save: the database rules need updating (publish firestore.rules).' : 'Could not save contact. Try again.', { id: 'save-contact' }) } }}>Save contact</button>
         </div>
       )}
 

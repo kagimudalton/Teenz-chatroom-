@@ -1,0 +1,11 @@
+{
+  "name": "amiko-demo-recorder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "web": "node record-demo.mjs web",
+    "desktop": "node record-demo.mjs desktop",
+    "both": "node record-demo.mjs both"
+  },
+  "dependencies": { "playwright": "^1.49.0" }
+}

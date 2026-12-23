@@ -122,6 +122,33 @@ export default async function handler(req, res) {
       await tryCount('aiToday', async () => { const s = await db.collection('aiUsage').where('day', '==', new Date().toISOString().slice(0, 10)).get(); return s.docs.reduce((n, d) => n + (d.data().count || 0), 0) })
       return res.json(out)
     }
+    if (act === 'cleanup') {
+      // ghosts = profiles whose login no longer exists (deleted from Firebase Authentication) and usernames pointing at nothing
+      const apply = b.apply === true
+      const users = (await db.collection('users').select('username', 'email').limit(5000).get()).docs
+      const real = users.filter((d) => d.id.length >= 20) // skips built-in accounts such as the Amiko Team rooms owner
+      const gone = new Map()
+      for (let i = 0; i < real.length; i += 100) {
+        const part = real.slice(i, i + 100)
+        const r = await a.auth().getUsers(part.map((d) => ({ uid: d.id })))
+        const missing = new Set(r.notFound.map((x) => x.uid))
+        part.forEach((d) => { if (missing.has(d.id)) gone.set(d.id, d.data().username || d.data().email || d.id) })
+      }
+      const have = new Set(users.map((d) => d.id))
+      const names = (await db.collection('usernames').limit(5000).get()).docs
+      const staleNames = names.filter((d) => { const u = d.data().uid; return gone.has(u) || (u && String(u).length >= 20 && !have.has(u)) })
+      if (apply) {
+        for (const id of gone.keys()) {
+          await db.recursiveDelete(db.doc(`users/${id}`))
+          for (const col of ['emailIndex', 'phoneIndex']) {
+            const q = await db.collection(col).where('uid', '==', id).get()
+            await Promise.all(q.docs.map((d) => d.ref.delete()))
+          }
+        }
+        await Promise.all(staleNames.map((d) => d.ref.delete()))
+      }
+      return res.json({ applied: apply, ghosts: gone.size, usernames: staleNames.length, sample: [...gone.values()].slice(0, 25) })
+    }
     return res.status(400).json({ error: 'Unknown action' })
   } catch (e) {
     return res.status(500).json({ error: e.message || 'Something went wrong' })
