@@ -2,7 +2,7 @@ import { getBlob, putBlob } from './blobStore.js'
 import { collection, doc, getDoc, getDocs, setDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase.js'
 import * as C from './e2eeCore.js'
-import { uploadEncryptedBlob } from './cloudinaryService.js'
+import { uploadEncryptedBlob, unwrapPng } from './cloudinaryService.js'
 
 // ---- this device's keys live in the browser's IndexedDB, never on our server ----
 const idb = () => new Promise((res, rej) => {
@@ -193,7 +193,7 @@ export const loadMedia = (msg) => {
     for (const u of msg.media.urls) {
       const r = await fetch(u)
       if (!r.ok) throw new Error('download-failed')
-      buffers.push(await r.arrayBuffer())
+      buffers.push(unwrapPng(await r.arrayBuffer()))
     }
     const blob = await C.decryptFile(msg.media, buffers)
     if (!msg.viewOnce && blob.size <= 40 * 1024 * 1024) putBlob(`d:enc:${id}`, blob, { kind: 'chat' })
