@@ -102,7 +102,32 @@ const tour = async (page, label) => {
 
   await step(page, 'Updates: statuses with music, likes and video', async () => {
     await page.locator('.bottom-nav-btn', { hasText: 'Updates' }).click({ timeout: 5000 })
-  }, 3500)
+  }, 2500)
+
+  // your own statuses are played if you have any; a status is only posted when there is none (set DEMO_POST_STATUS=1 to always post)
+  const hasOwn = (await page.locator('.story-circle.has-story').first().count()) > 0 && (await page.locator('.story-item').first().locator('.no-story').count()) === 0
+  if (!hasOwn || process.env.DEMO_POST_STATUS === '1') {
+    await step(page, 'Post a status in seconds', async () => {
+      await page.locator('.story-add-fab').first().click({ timeout: 5000 })
+      await page.locator('.story-add-menu-item').nth(2).click({ timeout: 4000 }) // Text
+      const box = page.locator('textarea[placeholder*="status" i]').first()
+      await box.fill('Good vibes only ✨ Amiko demo day')
+      await wait(1800)
+      await page.locator('.text-story-post-btn').click({ timeout: 4000 })
+      await wait(2500)
+    }, 2500)
+  }
+
+  await step(page, 'Your statuses: photos, video and music, even offline', async () => {
+    await page.locator('.story-item').first().click({ timeout: 5000 }) // My story
+    await wait(Number(process.env.DEMO_STATUS_SECONDS || 9) * 1000)
+    await page.keyboard.press('Escape')
+  }, 1500)
+
+  await step(page, 'Friends\' statuses: like and reply', async () => {
+    const others = page.locator('.story-item:not(.skeleton)')
+    if ((await others.count()) > 1) { await others.nth(1).click({ timeout: 5000 }); await wait(6000); await page.keyboard.press('Escape') }
+  }, 1500)
 
   await step(page, 'Explore public rooms and meet new people', async () => {
     await page.locator('.bottom-nav-btn', { hasText: 'Explore' }).click({ timeout: 5000 })
