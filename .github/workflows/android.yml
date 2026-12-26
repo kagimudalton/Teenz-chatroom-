@@ -82,6 +82,12 @@ jobs:
       - name: Create the Android project
         run: npx cap add android
 
+      - name: Name the app Amiko on the phone's home screen
+        run: |
+          f=android/app/src/main/res/values/strings.xml
+          sed -i -E 's#(<string name="(app_name|title_activity_main)">)[^<]*#\1Amiko#' "$f"
+          grep -n "app_name\|title_activity_main" "$f"
+
       - name: Give each build a rising version number (Android needs this to accept updates)
         run: |
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
