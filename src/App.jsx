@@ -1,11 +1,12 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { AuthProvider } from './features/auth/AuthContext.jsx'
+import { AuthProvider, useAuth } from './features/auth/AuthContext.jsx'
 import { ContactsProvider } from './features/contacts/ContactsContext.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
+import LandingPage from './pages/LandingPage.jsx'
 import DesktopLoginBridge from './components/auth/DesktopLoginBridge.jsx'
 import DesktopWaitCard from './components/auth/DesktopWaitCard.jsx'
 import SplashScreen from './components/ui/SplashScreen.jsx'
@@ -15,6 +16,17 @@ import { captureInvite, listenForAppLinks } from './services/inviteService.js'
 
 captureInvite()
 listenForAppLinks()
+
+// The public homepage. The installed apps, signed-in people and special links (invites, desktop sign-in) go straight to the chat, as before.
+const Home = () => {
+  const { isAuthenticated, loading } = useAuth()
+  const { search } = useLocation()
+  const inApp = !!(window.Capacitor?.isNativePlatform?.() || window.teenzDesktop || window.matchMedia?.('(display-mode: standalone)').matches)
+  if (inApp || search) return <Navigate to="/chat" replace />
+  if (loading) return <SplashScreen />
+  if (isAuthenticated) return <Navigate to="/chat" replace />
+  return <LandingPage />
+}
 
 const App = () => {
   return (
@@ -29,7 +41,7 @@ const App = () => {
           <Route path="/chat" element={
             <ProtectedRoute><ChatPage /></ProtectedRoute>
           } />
-          <Route path="/" element={<Navigate to="/chat" replace />} />
+          <Route path="/" element={<Home />} />
           <Route path="*" element={<Navigate to="/chat" replace />} />
         </Routes>
         </ContactsProvider>

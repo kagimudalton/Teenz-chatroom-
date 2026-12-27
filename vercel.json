@@ -1,4 +1,7 @@
 {
+  "headers": [
+    { "source": "/(login|signup|chat)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ],
   "rewrites": [
     { "source": "/.well-known/assetlinks.json", "destination": "/api/assetlinks" },
     { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
