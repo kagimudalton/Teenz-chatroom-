@@ -49,9 +49,11 @@ import Mascot from '../ui/Mascot.jsx'
 import { peerDevicesChanged, loadMedia, peerHasKeys, plainFallbackAllowed } from '../../services/e2eeService.js'
 import { translateText } from '../../services/translateService.js'
 
-const MessageArea = ({ conversationId, otherUser, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
+const MessageArea = ({ conversationId, otherUser: otherUserProp, onBackToSidebar, onStartCall, onExitChat, disappearingDuration, isLocked, hasPinSet, onToggleLock, isBlocked, pinnedMessage, isMuted, conv }) => {
   const { nameOf, isContact } = useContacts()
   const { user, refreshProfile } = useAuth()
+  // some built-in profiles (such as Amiko Team) have no id stored inside them: take it from the chat itself
+  const otherUser = otherUserProp?.uid ? otherUserProp : { ...(otherUserProp || {}), uid: (conv?.participants || String(conversationId || '').split('_')).find((p) => p && p !== user?.uid) }
   const { messages, loading, bottomRef } = useMessages(conversationId)
   const queuedMedia = useOutbox(conversationId)
   useEffect(() => { if (queuedMedia.length) setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60) }, [queuedMedia.length]) // eslint-disable-line react-hooks/exhaustive-deps
