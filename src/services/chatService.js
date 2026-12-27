@@ -266,7 +266,7 @@ export const subscribeToConversations = (userId, callback) => {
           if (!otherUserId) return null
           try {
             const otherUserSnap = await getDoc(doc(db, 'users', otherUserId))
-            return await withPreview({ ...conv, id: d.id, otherUser: otherUserSnap.exists() ? otherUserSnap.data() : { uid: otherUserId, username: 'Unknown' } }, userId)
+            return await withPreview({ ...conv, id: d.id, otherUser: otherUserSnap.exists() ? { ...otherUserSnap.data(), uid: otherUserId } : { uid: otherUserId, username: 'Unknown' } }, userId)
           } catch {
             return await withPreview({ ...conv, id: d.id, otherUser: { uid: otherUserId, username: 'Unknown' } }, userId)
           }
